@@ -1,3 +1,7 @@
+2026-12-20 (0.7.1) Volker Gropp <bwmng(at)gropp.org>
+
+	* fix wrong csv values of max and avg on windows
+
 2026-12-20 (0.7) Volker Gropp <bwmng(at)gropp.org>
 
 	* fix ALLIF in config file, it was always handled like 1 before.

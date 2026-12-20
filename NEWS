@@ -1,3 +1,7 @@
+Changes in 0.7.1:
+
+   * fix wrong csv values of max and avg on windows
+
 Changes in 0.7:
 
    NOTE: ALLIF in the config file works now, it was always handled like 1

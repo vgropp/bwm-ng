@@ -122,6 +122,7 @@ static inline void init(void) {
 	output_count=-1;
 	daemonize=0;
 	sumhidden=0;
+	sort_mode=SORT_NONE;
 /* gcc doesnt support #elifdef so we have to use this ugly piece */
 #ifdef PROC_NET_DEV
 	input_method=PROC_IN;
@@ -186,6 +187,8 @@ int main (int argc, char *argv[]) {
         deinit(1,"invalid output selected\n");
     if (input_method<0)
         deinit(1,"invalid input selected\n");
+    if (sort_mode<0)
+        deinit(1,"invalid sort mode selected\n");
         
 #ifdef LIBSTATGRAB
 	if (sg_init(0) != 0) {

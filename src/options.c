@@ -34,6 +34,7 @@ static inline int str2output_type(char *optarg);
 #endif
 static inline int str2out_method(char *optarg);
 static inline int str2in_method(char *optarg);
+static inline int str2sort_mode(char *optarg);
 
 #ifdef CONFIG_FILE
  /******************************************************************************
@@ -152,6 +153,19 @@ static inline int str2in_method(char *optarg) {
 }
 
 
+static inline int str2sort_mode(char *optarg) {
+    if (optarg) {
+        if (!strcasecmp(optarg,"none")) return SORT_NONE;
+        if (!strcasecmp(optarg,"list")) return SORT_LIST;
+        if (!strcasecmp(optarg,"name")) return SORT_NAME;
+        if (!strcasecmp(optarg,"rx")) return SORT_RX;
+        if (!strcasecmp(optarg,"tx")) return SORT_TX;
+        if (!strcasecmp(optarg,"total")) return SORT_TOTAL;
+    }
+    return -1;
+}
+
+
 #ifdef CONFIG_FILE
 char *trim_whitespace(char *str) {
 char *dud = str;
@@ -249,6 +263,8 @@ char *token, *value;
 #endif		
     } else if( strcasecmp( token, "SUMHIDDEN" ) == 0 ) {
         if (value) sumhidden=value[0]=='0' ? 0 : 1;
+    } else if( strcasecmp( token, "SORT" ) == 0 ) {
+        if (value) sort_mode=str2sort_mode(value);
 #if IOSERVICE_IN
 	 } else if( strcasecmp( token, "LONGDISKNAMES" ) == 0) {
 		 if (value) long_darwin_disk_names=value[0]=='0' ? 0 : 1;
@@ -306,6 +322,7 @@ void get_cmdln_options(int argc, char *argv[]) {
 #endif        
         {"interfaces",1,0,'I'},
         {"sumhidden",1,0,'S'},
+        {"sort",1,0,'s'},
         {"output",1,0,'o'},
 #ifdef CSV
         {"csvchar",1,0,'C'},
@@ -455,6 +472,9 @@ void get_cmdln_options(int argc, char *argv[]) {
                 break;
             case 'S':
                 if (optarg) sumhidden=atoi(optarg);
+                break;
+            case 's':
+                sort_mode=str2sort_mode(optarg);
                 break;
             case 'o':
                 if (optarg) {

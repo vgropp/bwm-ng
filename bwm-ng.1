@@ -264,6 +264,12 @@ show only interfaces which are in this comma separated list (\fBwhitelist\fP).
 If the list is prefixed by a '%' its meaning is negated and interfaces in this
 list are hidden from output (\fBblacklist\fP). (Example: %eth0,tun0)
 .TP
+.BI "-s, --sort " "mode"
+order of the interfaces. Use \fInone\fP for the order of the input (default),
+\fIlist\fP for the order given with \fI--interfaces\fP, \fIname\fP, or
+\fIrx\fP, \fItx\fP and \fItotal\fP to show the highest value of the current
+unit and type first.
+.TP
 .BI "-S, --sumhidden " "[value]"
 if given and the optional value is not 0, count also hidden and not shown
 interfaces for total value.

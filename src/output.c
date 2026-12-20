@@ -23,6 +23,8 @@
 #include "output.h"
 
 inline static const char *output_type2str(void);
+static inline const char *sort_mode2str(void);
+static inline char show_packets(void);
 static inline const char *input2str(void);
 static inline const char *show_all_if2str(void);
 static inline ullong direction2value(char mode,struct inout_long stats);
@@ -56,6 +58,30 @@ inline static const char *output_type2str(void) {
     return "";
 }
 
+
+static inline const char *sort_mode2str(void) {
+    switch (sort_mode) {
+        case SORT_LIST:
+            return " sort: list";
+        case SORT_NAME:
+            return " sort: name";
+        case SORT_RX:
+            return " sort: rx";
+        case SORT_TX:
+            return " sort: tx";
+        case SORT_TOTAL:
+            return " sort: total";
+    }
+    return "";
+}
+
+/* linux netstat has no bytes, show always packets */
+static inline char show_packets(void) {
+#if !NETSTAT_BSD_BYTES && !NETSTAT_NETBSD && NETSTAT
+    if (input_method==NETSTAT_IN) return 1;
+#endif
+    return output_unit==PACKETS_OUT;
+}
 
 static inline const char *input2str(void) {
     switch (input_method) {
@@ -151,7 +177,7 @@ int print_header(int option) {
 	        erase();
 		    mvwprintw(stdscr,1,2,"bwm-ng v" VERSION" (probing every %2.3fs), press 'h' for help",(float)delay/1000);
             mvwprintw(stdscr,2,2,"input: %s type: %s",input2str(),output_type2str());
-            wprintw(stdscr,"%s",show_all_if2str());
+            wprintw(stdscr,"%s%s",show_all_if2str(),sort_mode2str());
 	        mvwprintw(stdscr,3,2,"%c         iface                   Rx                   Tx                Total",(char)IDLE_CHARS[option]);
 	        /* go to next char for next run */
 	        option++;
@@ -329,11 +355,48 @@ static inline char *dyn_bit_value2str(double value,char *str,int buf_size) {
     return str;
 }
 
+/* the value to show, depends on the selected unit and type. mode is 0 for in, 1 for out, 2 for total */
+double get_value(char mode,t_iface_speed_stats stats,t_iface_stats full_stats,float multiplier) {
+    struct inout_long *rate=&stats.bytes;
+#if EXTENDED_STATS
+    struct inout_long *sum=&full_stats.sum.bytes;
+    struct inouttotal_double *max=&full_stats.max.bytes;
+    struct inouttotal_double *avg=&full_stats.avg.item_sum.bytes;
+#endif
+    if (show_packets()) {
+        rate=&stats.packets;
+#if EXTENDED_STATS
+        sum=&full_stats.sum.packets;
+        max=&full_stats.max.packets;
+        avg=&full_stats.avg.item_sum.packets;
+#endif
+    } else if (output_unit==ERRORS_OUT) {
+        rate=&stats.errors;
+#if EXTENDED_STATS
+        sum=&full_stats.sum.errors;
+        max=&full_stats.max.errors;
+        avg=&full_stats.avg.item_sum.errors;
+#endif
+    }
+    switch (output_type) {
+        case RATE_OUT:
+            return (double)(direction2value(mode,*rate)*multiplier);
+#if EXTENDED_STATS
+        case SUM_OUT:
+            return direction2value(mode,*sum);
+        case MAX_OUT:
+            return direction_max2value(mode,*max,1);
+        case AVG_OUT:
+            return direction_max2value(mode,*avg,full_stats.avg.items);
+#endif
+    }
+    return 0;
+}
+
 char *values2str(char mode,t_iface_speed_stats stats,t_iface_stats full_stats,float multiplier,char *str,int buf_size) {
-    char byte_char=' ';
     char speed[3];
-    double value=0;
-    char *str_buf=NULL;
+    char str_buf[50];
+    double value=get_value(mode,stats,full_stats,multiplier);
     if (output_type==RATE_OUT 
 #if EXTENDED_STATS
             || output_type==MAX_OUT || output_type==AVG_OUT
@@ -344,79 +407,14 @@ char *values2str(char mode,t_iface_speed_stats stats,t_iface_stats full_stats,fl
 	 } else {
         strlcpy(speed,"  ",3);
 	 }
-    if (
-#if !NETSTAT_BSD_BYTES && !NETSTAT_NETBSD && NETSTAT
-        input_method==NETSTAT_IN ||
-#endif
-        output_unit==PACKETS_OUT) {
-        switch (output_type) {
-            case RATE_OUT:
-                value=(double)(direction2value(mode,stats.packets)*multiplier);
-                break;
-#if EXTENDED_STATS                
-            case SUM_OUT:
-                value=direction2value(mode,full_stats.sum.packets);
-                break;
-            case MAX_OUT:
-                value=(double)direction_max2value(mode,full_stats.max.packets,1);
-                break;
-            case AVG_OUT:
-                value=(double)direction_max2value(mode,full_stats.avg.item_sum.packets,full_stats.avg.items);
-                break;
-#endif                
-        }
-        snprintf(str,buf_size,"%16.2f %c%s",(double)value,net_input_method(input_method) ? 'P' : '#',speed);
-    } else {
-        switch (output_unit) {
-            case BITS_OUT:
-            case BYTES_OUT:
-                switch (output_type) {
-                    case RATE_OUT:
-                        value=(double)(direction2value(mode,stats.bytes)*multiplier);
-                        break;
-#if EXTENDED_STATS
-                    case SUM_OUT:
-                        value=direction2value(mode,full_stats.sum.bytes);
-                        break;
-                    case MAX_OUT:
-                        value=(double)direction_max2value(mode,full_stats.max.bytes,1);
-                        break;
-                    case AVG_OUT:
-                        value=(double)direction_max2value(mode,full_stats.avg.item_sum.bytes,full_stats.avg.items);
-#endif
-                }
-                str_buf=(char *)malloc(buf_size);
-                if (output_unit==BITS_OUT) {
-                    byte_char='b';
-                    value*=8;
-                    snprintf(str,buf_size,"%s%c%s",dyn_bit_value2str(value,str_buf,buf_size),byte_char,speed);
-                } else {
-                    byte_char='B';
-                    snprintf(str,buf_size,"%s%c%s",dyn_byte_value2str(value,str_buf,buf_size),byte_char,speed);
-                }
-                break;
-            case ERRORS_OUT:
-                switch (output_type) {
-                    case RATE_OUT:
-                        value=(double)(direction2value(mode,stats.errors)*multiplier);
-                        break;
-#if EXTENDED_STATS
-                    case SUM_OUT:
-                        value=direction2value(mode,full_stats.sum.errors);
-                        break;
-                    case MAX_OUT:
-                        value=(double)direction_max2value(mode,full_stats.max.errors,1);
-                        break;
-                    case AVG_OUT:
-                        value=(double)direction_max2value(mode,full_stats.avg.item_sum.errors,full_stats.avg.items);
-                        break;
-#endif
-                }
-                snprintf(str,buf_size,"%16.2f E%s",(double)value,speed);
-                break;
-        }
-    }
-    if (str_buf!=NULL) free(str_buf);
+    if (show_packets())
+        snprintf(str,buf_size,"%16.2f %c%s",value,net_input_method(input_method) ? 'P' : '#',speed);
+    else if (output_unit==ERRORS_OUT)
+        snprintf(str,buf_size,"%16.2f E%s",value,speed);
+    else if (output_unit==BITS_OUT)
+        snprintf(str,buf_size,"%sb%s",dyn_bit_value2str(value*8,str_buf,sizeof(str_buf)),speed);
+    else
+        snprintf(str,buf_size,"%sB%s",dyn_byte_value2str(value,str_buf,sizeof(str_buf)),speed);
     return str;
 }
 

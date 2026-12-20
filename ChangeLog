@@ -12,6 +12,7 @@ unreleased Volker Gropp <bwmng(at)gropp.org>
 	* add json output (issue #8)
 	* add --outfile as documented, --csvfile still works
 	* --daemon returns 0 on success
+	* add --sort and key 'o' to sort the interfaces (issue #11)
 	* fix build with --disable-extendedstats and --disable-configfile
 	* dont do the cleanup inside of signal handlers
 	* fix curses output if there are more interfaces than lines

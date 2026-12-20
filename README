@@ -103,6 +103,7 @@ Keybindings (curses only):
   'k','d' switch KB and auto assign Byte/KB/MB/GB
   'a'     cycle: show all interfaces, only those which are up, 
                  only up and not hidden
+  'o'     cycle: order by none, list, name, rx, tx, total
   's'     sum hidden ifaces to total aswell or not
   'n'     cycle: input methods
   'u'     cycle: bytes,bits,packets,errors

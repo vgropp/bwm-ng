@@ -209,6 +209,102 @@ static inline void save_max(struct inouttotal_double *stats,struct inout_long ca
 }
 #endif
 
+/* with a sort mode set, the rows to show are collected here and printed
+ * after all ifaces are read */
+struct sort_row {
+    int iface; /* index in if_stats */
+    int seq; /* order of the input */
+    double value; /* higher ones first */
+    t_iface_speed_stats stats;
+    float multiplier;
+};
+static struct sort_row *sort_rows=NULL;
+static int sort_rows_count=0,sort_rows_size=0;
+
+/* position in the interface list, 0 is the last one. blacklists have no order */
+static int list_pos(const char *name) {
+    const char *ptr=iface_list;
+    int len=strlen(name),pos=INT_MAX;
+    if (ptr==NULL || ptr[0]=='%') return 0;
+    while (1) {
+        if (!strncasecmp(ptr,name,len) && (ptr[len]==',' || ptr[len]=='\0')) return pos;
+        if (!(ptr=strchr(ptr,','))) return 0;
+        ptr++;
+        pos--;
+    }
+}
+
+/* like strcmp, but numbers are compared by value, so eth2 is before eth10 */
+static int name_cmp(const char *a,const char *b) {
+    size_t len_a,len_b;
+    int ret;
+    while (*a && *b) {
+        if (isdigit((unsigned char)*a) && isdigit((unsigned char)*b)) {
+            while (*a=='0') a++;
+            while (*b=='0') b++;
+            len_a=strspn(a,"0123456789");
+            len_b=strspn(b,"0123456789");
+            if (len_a!=len_b) return len_a<len_b ? -1 : 1;
+            if ((ret=strncmp(a,b,len_a))) return ret;
+            a+=len_a;
+            b+=len_b;
+        } else {
+            if (*a!=*b) break;
+            a++;
+            b++;
+        }
+    }
+    return (int)(unsigned char)*a-(int)(unsigned char)*b;
+}
+
+static int sort_row_cmp(const void *a,const void *b) {
+    const struct sort_row *row_a=a,*row_b=b;
+    int ret=0;
+    if (sort_mode==SORT_NAME)
+        ret=name_cmp(if_stats[row_a->iface].if_name,if_stats[row_b->iface].if_name);
+    else if (row_a->value!=row_b->value)
+        ret=row_a->value>row_b->value ? -1 : 1;
+    return ret ? ret : row_a->seq-row_b->seq;
+}
+
+static void add_sort_row(int iface,t_iface_speed_stats stats,float multiplier) {
+    struct sort_row *row;
+    if (sort_rows_count==sort_rows_size) {
+        row=(struct sort_row *)realloc(sort_rows,sizeof(struct sort_row)*(sort_rows_size+16));
+        if (!row) deinit(1,"mem alloc failed: %s\n",strerror(errno));
+        sort_rows=row;
+        sort_rows_size+=16;
+    }
+    row=&sort_rows[sort_rows_count];
+    row->iface=iface;
+    row->seq=sort_rows_count++;
+    row->stats=stats;
+    row->multiplier=multiplier;
+    switch (sort_mode) {
+        case SORT_LIST:
+            row->value=list_pos(if_stats[iface].if_name);
+            break;
+        case SORT_RX:
+        case SORT_TX:
+        case SORT_TOTAL:
+            row->value=get_value(sort_mode-SORT_RX,stats,if_stats[iface],multiplier);
+            break;
+        default:
+            row->value=0;
+    }
+}
+
+static void print_sort_rows(void) {
+    int i;
+    struct sort_row *row;
+    if (sort_rows_count>0) qsort(sort_rows,sort_rows_count,sizeof(struct sort_row),sort_row_cmp);
+    for (i=0;i<sort_rows_count;i++) {
+        row=&sort_rows[i];
+        print_values(5+i,2,if_stats[row->iface].if_name,row->stats,row->multiplier,if_stats[row->iface]);
+    }
+    sort_rows_count=0;
+}
+
 /* free everything an iface holds, but not the struct itself */
 static void free_iface(t_iface_stats *iface) {
 #if EXTENDED_STATS
@@ -228,6 +324,9 @@ void free_iface_stats(void) {
     free(if_stats);
     if_stats=NULL;
     if_count=0;
+    free(sort_rows);
+    sort_rows=NULL;
+    sort_rows_count=sort_rows_size=0;
     free_iface(&if_stats_total);
     memset(&if_stats_total,0,sizeof(t_iface_stats));
 }
@@ -300,7 +399,10 @@ int process_if_data (int hidden_if, t_iface_speed_stats tmp_if_stats,t_iface_spe
     if (verbose) { /* any output at all? */
         /* cycle: show all interfaces, only those which are up, only up and not hidden */
         if (show_iface(iface_list,name,iface_is_up)) {/* is it up or do we show all ifaces? */
-            print_values(5+iface_number-hidden_if,2,name,calced_stats,multiplier,if_stats[local_if_count]);
+            if (sort_mode==SORT_NONE)
+                print_values(5+iface_number-hidden_if,2,name,calced_stats,multiplier,if_stats[local_if_count]);
+            else
+                add_sort_row(local_if_count,calced_stats,multiplier);
 		} else
             hidden_if++; /* increase the opt cause we dont show this if */
     }
@@ -343,6 +445,7 @@ void finish_iface_stats (char verbose, t_iface_speed_stats stats, int hidden_if,
     save_avg(&if_stats_total.avg,stats,multiplier);
 #endif
     if (verbose) {
+        print_sort_rows();
         /* output total ifaces stats */
 #ifdef HAVE_CURSES		
         if (output_method==CURSES_OUT) {

@@ -26,6 +26,7 @@
 #include "types.h"
 #include "output.h"
 #include "options.h"
+#include <ctype.h>
 
 void finish_iface_stats (char verbose, t_iface_speed_stats stats, int hidden_if, int iface_number);
 void free_iface_stats(void);

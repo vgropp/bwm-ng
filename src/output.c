@@ -420,6 +420,101 @@ char *values2str(char mode,t_iface_speed_stats stats,t_iface_stats full_stats,fl
     return str;
 }
 
+#ifdef JSON
+/* print a quoted string, invalid utf8 is replaced, as json has to be utf8 */
+static void print_json_string(FILE *f,const char *str) {
+    const unsigned char *c=(const unsigned char *)str;
+    int i,len;
+    fputc('"',f);
+    while (*c) {
+        len=1;
+        if (*c>=0xf0 && *c<0xf5) len=4;
+        else if (*c>=0xe0 && *c<0xf0) len=3;
+        else if (*c>=0xc2 && *c<0xe0) len=2;
+        for (i=1;i<len && (c[i] & 0xc0)==0x80;i++);
+        /* too long encodings, surrogates and above U+10FFFF are invalid too */
+        if (i==len && ((*c==0xe0 && c[1]<0xa0) || (*c==0xed && c[1]>0x9f) ||
+                (*c==0xf0 && c[1]<0x90) || (*c==0xf4 && c[1]>0x8f))) i=0;
+        if (i<len || (len==1 && *c>=0x80)) {
+            fprintf(f,"\\ufffd");
+            len=1;
+        } else if (*c<0x20)
+            fprintf(f,"\\u%04x",*c);
+        else {
+            if (*c=='"' || *c=='\\') fputc('\\',f);
+            fwrite(c,1,len,f);
+        }
+        c+=len;
+    }
+    fputc('"',f);
+}
+
+/* print in, out and total of bytes, packets or errors */
+static void print_json_unit(FILE *f,const char *unit,double in,double out,double total) {
+    fprintf(f,",\"%s\":{\"in\":%.2f,\"out\":%.2f,\"total\":%.2f}",unit,in,out,total);
+}
+
+static void print_json_rate(FILE *f,const char *unit,struct inout_long stats,float multiplier) {
+    print_json_unit(f,unit,(double)stats.in*multiplier,(double)stats.out*multiplier,(double)(stats.in+stats.out)*multiplier);
+}
+
+#if EXTENDED_STATS
+static void print_json_sum(FILE *f,const char *unit,struct inout_long stats) {
+    fprintf(f,",\"%s\":{\"in\":%llu,\"out\":%llu,\"total\":%llu}",unit,stats.in,stats.out,stats.in+stats.out);
+}
+
+/* for max and avg */
+static void print_json_double(FILE *f,const char *unit,struct inouttotal_double stats,int items) {
+    print_json_unit(f,unit,direction_max2value(0,stats,items),direction_max2value(1,stats,items),direction_max2value(2,stats,items));
+}
+
+static void print_json_doubles(FILE *f,char has_bytes,t_double_types stats,int items) {
+    if (has_bytes) print_json_double(f,"bytes",stats.bytes,items);
+    print_json_double(f,"packets",stats.packets,items);
+    print_json_double(f,"errors",stats.errors,items);
+}
+#endif
+
+/* one object per line */
+static void print_json(const char *if_name,t_iface_speed_stats stats,float multiplier,t_iface_stats full_stats) {
+    FILE *f=out_file==NULL ? stdout : out_file;
+    struct timeval now;
+    char has_bytes=1;
+#if !NETSTAT_BSD_BYTES && !NETSTAT_NETBSD && NETSTAT
+    if (input_method==NETSTAT_IN) has_bytes=0;
+#endif
+    gettimeofday(&now, NULL);
+    fprintf(f,"{\"timestamp\":%1.6f,\"interface\":",(double)now.tv_sec+(double)now.tv_usec/1000000.0);
+    print_json_string(f,if_name);
+    switch (output_type) {
+        case RATE_OUT:
+            fprintf(f,",\"type\":\"rate\"");
+            if (has_bytes) print_json_rate(f,"bytes",stats.bytes,multiplier);
+            print_json_rate(f,"packets",stats.packets,multiplier);
+            print_json_rate(f,"errors",stats.errors,multiplier);
+            break;
+#if EXTENDED_STATS
+        case SUM_OUT:
+            fprintf(f,",\"type\":\"sum\"");
+            if (has_bytes) print_json_sum(f,"bytes",full_stats.sum.bytes);
+            print_json_sum(f,"packets",full_stats.sum.packets);
+            print_json_sum(f,"errors",full_stats.sum.errors);
+            break;
+        case MAX_OUT:
+            fprintf(f,",\"type\":\"max\"");
+            print_json_doubles(f,has_bytes,full_stats.max,1);
+            break;
+        case AVG_OUT:
+            fprintf(f,",\"type\":\"avg\"");
+            print_json_doubles(f,has_bytes,full_stats.avg.item_sum,full_stats.avg.items);
+            break;
+#endif
+    }
+    fprintf(f,"}\n");
+    fflush(f);
+}
+#endif
+
 /* do the actual output */
 void print_values(unsigned int y,unsigned int x,const char *if_name,t_iface_speed_stats stats,float multiplier,t_iface_stats full_stats) {
    char buffer[50];
@@ -612,6 +707,11 @@ void print_values(unsigned int y,unsigned int x,const char *if_name,t_iface_spee
 			fflush(tmp_out_file);
             break;
 #endif			
+#ifdef JSON
+        case JSON_OUT:
+            print_json(if_name,stats,multiplier,full_stats);
+            break;
+#endif
     }
 }
 

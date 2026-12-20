@@ -53,7 +53,7 @@ void deinit(int code, ...) {
 	free_iface_stats();
 	/* free the opt iface_list, ifaces to show or hide */
 	if (iface_list!=NULL) free(iface_list);
-#if CSV || HTML
+#if CSV || HTML || JSON
 	/* close the out_file */
 	if (out_file!=NULL) fclose(out_file);
     if (out_file_path!=NULL) free(out_file_path);
@@ -114,7 +114,7 @@ static inline void init(void) {
 	csv_char=';';
 #endif
 
-#if CSV || HTML
+#if CSV || HTML || JSON
 	out_file=NULL;
 	out_file_path=NULL;
 #endif	
@@ -205,13 +205,11 @@ int main (int argc, char *argv[]) {
 	/* end of init curses, now set a sigint handler to deinit the screen on ctrl-break */
 	signal(SIGINT,sigint);
 	signal(SIGTERM,sigint);
-#ifdef CSV	
-    /* get stats without verbose if cvs */
-	if (output_method==CSV_OUT && output_count>-1) {
+    /* get stats without verbose if csv or json */
+	if (line_output_method(output_method) && output_count>-1) {
 		get_iface_stats(0);
 		wait_delay();
 	}
-#endif
 #ifdef HAVE_FORK
 	if (daemonize) {
 	  	int nbyt = 0;
@@ -262,11 +260,7 @@ int main (int argc, char *argv[]) {
         if (out_file && output_method==HTML_OUT && daemonize) { fclose(out_file); out_file=NULL; }
 #endif
         /* handle the number of max outputs if set */
-		if ((
-#ifdef CSV					
-			    output_method==CSV_OUT || 
-#endif					
-				output_method==PLAIN_OUT) && output_count>0) { 
+		if ((line_output_method(output_method) || output_method==PLAIN_OUT) && output_count>0) { 
 			output_count--;
             /* go to exit if we are done, will break the while(1) */
 			if (output_count==0) break;

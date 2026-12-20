@@ -20,11 +20,12 @@ jobs:
         - "--disable-extendedstats"
         - "--disable-csv"
         - "--disable-html"
+        - "--disable-json"
         - "--disable-configfile"
         - "--without-ncurses --without-curses"
         - "--without-time"
         - "--without-getopt_long"
-        - "--disable-extendedstats --disable-csv --disable-html --disable-configfile --without-ncurses --without-curses --without-getopt_long"
+        - "--disable-extendedstats --disable-csv --disable-html --disable-json --disable-configfile --without-ncurses --without-curses --without-getopt_long"
     steps:
     - uses: actions/checkout@v7
     - name: setup

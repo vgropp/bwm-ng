@@ -64,6 +64,16 @@ static char* getToken(char** str, const char* delims) {
 /******************************************************************************/
 #endif
 
+/* like atol, but limited to min and max, so nothing overflows later */
+static long str2num(const char *str,long min,long max) {
+    long value=strtol(str,NULL,10);
+    if (value<min) return min;
+    return value>max ? max : value;
+}
+
+/* the longest delay, twice the value has to fit into an int */
+#define MAX_DELAY (INT_MAX/2)
+
 static inline int str2output_unit(char *optarg) {
     if (optarg) {
         if (!strcasecmp(optarg,"bytes")) return BYTES_OUT;
@@ -175,11 +185,11 @@ char *dud = str;
 int i;
 
    /* beginning whitespace first */
-   while( (int)*dud && isspace((int)*dud) )
+   while( (int)*dud && isspace((unsigned char)*dud) )
       ++dud;
    /* now trailing whitespace */
    i = strlen(dud) - 1;
-   while( i>=0 && isspace((int)dud[i]) )
+   while( i>=0 && isspace((unsigned char)dud[i]) )
       --i;
    dud[i+1] = 0;
    return dud;
@@ -188,7 +198,7 @@ int i;
 
 int read_config(const char *config_file) {
 FILE *fp;
-char *buffer;
+char buffer[4096];
 char *token, *value;
 
   if (config_file==NULL) return -1;
@@ -196,8 +206,6 @@ char *token, *value;
   if( (fp = fopen( config_file, "r" ) ) == NULL ) {
      return -1;
   }
-
-  buffer = (char*)malloc( sizeof(char) * 4096 );
 
   while( fgets( buffer, 4096, fp ) ) {
     value = trim_whitespace( buffer );
@@ -207,7 +215,7 @@ char *token, *value;
     token = trim_whitespace( token );
 
     if( strcasecmp( token, "TIMEOUT" ) == 0 ) {
-        if (value && atol(value)>0) { delay=atol(value); }
+        if (value && atol(value)>0) { delay=str2num(value,1,MAX_DELAY); }
 #ifdef PROC_NET_DEV
     } else if( strcasecmp( token, "PROCFILE" ) == 0 ) {
         if (value && (strlen(value)<PATH_MAX)) strcpy(PROC_FILE,value);
@@ -232,9 +240,9 @@ char *token, *value;
         if (value) input_method=str2in_method(value);
 #ifdef HAVE_CURSES
     } else if( strcasecmp( token, "MINBANDWIDTH" ) == 0 ) {
-        if (value && atol(value)>=0) min_bandwidth=atol(value);
+        if (value && atol(value)>=0) min_bandwidth=str2num(value,0,INT_MAX);
     } else if( strcasecmp( token, "MAXBANDWIDTH" ) == 0 ) {
-        if (value && atol(value)>=0) max_bandwidth=atol(value);
+        if (value && atol(value)>=0) max_bandwidth=str2num(value,0,INT_MAX);
 #endif
 	 } else if( strcasecmp( token, "ANSIOUT" ) == 0 ) {
 		 if (value) ansi_output=value[0]=='0' ? 0 : 1;
@@ -246,12 +254,15 @@ char *token, *value;
     } else if( strcasecmp( token, "TYPE" ) == 0 ) {
         if (value) output_type=str2output_type(value);
     } else if( strcasecmp( token, "AVGLENGTH" ) == 0 ) {
-        if (value) avg_length=atoi(value)*1000;
+        if (value) avg_length=str2num(value,0,INT_MAX/1000)*1000;
 #endif        
     } else if( strcasecmp( token, "ALLIF" ) == 0 ) {
-        if (value) show_all_if=atoi(value);
+        if (value) show_all_if=str2num(value,0,2);
     } else if( strcasecmp( token, "INTERFACES" ) == 0 ) {
-        if (value) iface_list=(char *)strdup(value);
+        if (value) {
+            free(iface_list);
+            iface_list=(char *)strdup(value);
+        }
     } else if( strcasecmp( token, "OUTPUT" ) == 0 ) {
         if (value) output_method=str2out_method(value);
 #ifdef CSV
@@ -269,7 +280,7 @@ char *token, *value;
         }
 #endif
     } else if( strcasecmp( token, "COUNT" ) == 0 ) {
-        if (value) output_count=atol(value);
+        if (value) output_count=str2num(value,-1,INT_MAX);
 #ifdef HAVE_FORK		
     } else if( strcasecmp( token, "DAEMON" ) == 0 ) {
         if (value) daemonize=value[0]=='0' ? 0 : 1;
@@ -284,13 +295,12 @@ char *token, *value;
 #endif
 #ifdef HTML
     } else if( strcasecmp( token, "HTMLREFRESH" ) == 0 ) {
-        if (value && atol(value)>0) { html_refresh=atol(value); }
+        if (value && atol(value)>0) { html_refresh=str2num(value,1,INT_MAX); }
     } else if( strcasecmp( token, "HTMLHEADER" ) == 0 ) {
         if (value) html_header=value[0]=='0' ? 0 : 1;
 #endif
     }
   }
-  free(buffer);
   fclose(fp);
 
  return 0;
@@ -450,27 +460,27 @@ void get_cmdln_options(int argc, char *argv[]) {
 #endif
 #ifdef HAVE_CURSES
 			case 1003:
-				if (optarg && atol(optarg)>=0) min_bandwidth=atol(optarg);
+				if (optarg && atol(optarg)>=0) min_bandwidth=str2num(optarg,0,INT_MAX);
 				break;
 			case 1004:
-				if (optarg && atol(optarg)>=0) max_bandwidth=atol(optarg);
+				if (optarg && atol(optarg)>=0) max_bandwidth=str2num(optarg,0,INT_MAX);
 				break;
 #endif
 #ifdef HAVE_FORK
 			case 'D':
-				if (optarg) daemonize=atoi(optarg);
+				if (optarg) daemonize=atoi(optarg)!=0;
 				break;
 #endif				
 #ifdef HTML
 			case 'R':
-				if ((optarg) && atol(optarg)>0) { html_refresh=atol(optarg); }
+				if ((optarg) && atol(optarg)>0) { html_refresh=str2num(optarg,1,INT_MAX); }
 				break;
 			case 'H':
 				if (optarg) html_header=atoi(optarg);
 				break;
 #endif
 			case 'c':
-				if (optarg) output_count=atol(optarg);
+				if (optarg) output_count=str2num(optarg,-1,INT_MAX);
 				break;
 #if CSV || HTML || JSON
             case 'F':
@@ -502,10 +512,13 @@ void get_cmdln_options(int argc, char *argv[]) {
                 }
 				break;				
             case 'I':
-                if (optarg) iface_list=(char *)strdup(optarg);
+                if (optarg) {
+                    free(iface_list);
+                    iface_list=(char *)strdup(optarg);
+                }
                 break;
             case 'S':
-                if (optarg) sumhidden=atoi(optarg);
+                if (optarg) sumhidden=atoi(optarg)!=0;
                 break;
             case 's':
                 sort_mode=str2sort_mode(optarg);
@@ -519,21 +532,21 @@ void get_cmdln_options(int argc, char *argv[]) {
 					 ansi_output=!ansi_output;
 					 break;
             case 'a':
-                if (optarg) show_all_if=atoi(optarg);
+                if (optarg) show_all_if=str2num(optarg,0,2);
                 break;
             case 't':
-                if ((optarg) && atol(optarg)>0) { delay=atol(optarg); }
+                if ((optarg) && atol(optarg)>0) { delay=str2num(optarg,1,MAX_DELAY); }
                 break;
 #if EXTENDED_STATS                
             case 'T':
                 output_type=str2output_type(optarg);
                 break;
             case 'A':
-                if (optarg) avg_length=atoi(optarg)*1000;
+                if (optarg) avg_length=str2num(optarg,0,INT_MAX/1000)*1000;
                 break;
 #endif                
             case 'd':
-                if (optarg) dynamic=atoi(optarg);
+                if (optarg) dynamic=atoi(optarg)!=0;
                 break;
             case 'u':
                 output_unit=str2output_unit(optarg);

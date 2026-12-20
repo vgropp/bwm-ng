@@ -10,6 +10,10 @@ unreleased Volker Gropp <bwmng(at)gropp.org>
 	* add rtacct input for linux route realms (issue #43)
 	* fix crash if neither /proc/diskstats nor /proc/partitions is readable
 	* fix buffer overflow in devstat input and some leaks
+	* fix invalid memory access on broken lines of /proc/net/dev and netstat,
+	  too long partitions filename and on openbsd without disks
+	* fix division by zero and overflows on huge values in options
+	* escape interface names in html, replace control chars in all outputs
 	* add json output (issue #8)
 	* add --outfile as documented, --csvfile still works
 	* --daemon returns 0 on success

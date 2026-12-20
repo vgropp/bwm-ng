@@ -124,6 +124,20 @@ netdev "$TMP/net" eth10 1 eth2 1 br0 1
 check "sort by name" "br0 eth2 eth10 total " "$("$BWM" -f "$TMP/net" -o csv -c 1 -t 10 -a 2 -s name "$TMP/empty" | names)"
 check "sort by total" "wan lan total " "$(tail -n 3 "$TMP/busy.out" | names)"
 
+# broken input and options
+netdev "$TMP/net"
+printf '  lan:\n:\n' >> "$TMP/net"
+check "incomplete lines" "lan unknown total " "$("$BWM" -f "$TMP/net" -o csv -c 1 -t 10 -a 2 "$TMP/empty" | names)"
+if "$BWM" -h | grep -q avglength; then
+	check "huge timeout" 1 "$("$BWM" -f "$TMP/net" -o plain -c 1 -t 4294967296 -A 99999999999 "$TMP/empty" | grep -c 'avglength needs')"
+fi
+netdev "$TMP/net" "$(printf 'l\033[2Jn')" 1000
+check "control chars in name" "l?[2Jn total " "$("$BWM" -f "$TMP/net" -o csv -c 1 -t 10 -a 2 "$TMP/empty" | names)"
+if "$BWM" -h | grep -q 'plain.*, html'; then
+	netdev "$TMP/net" '<b>&"' 1000
+	check "html" 1 "$("$BWM" -f "$TMP/net" -o html -t 10 -a 2 "$TMP/empty" | grep -c '>          &lt;b&gt;&amp;&quot;:<')"
+fi
+
 netdev "$TMP/net" lan 1000
 "$BWM" -f "$TMP/net" -o csv -c 1 -t 10 -F "$TMP/outfile" "$TMP/empty"
 check "outfile" 1 "$(grep -c ';total;' "$TMP/outfile")"

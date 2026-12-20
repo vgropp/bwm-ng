@@ -362,6 +362,19 @@ else
 fi
 ]) # check for diskstats on ac_arg_with partitions down below
 
+AC_ARG_WITH([rtacct],AS_HELP_STRING([--with-rtacct],[enable /proc/net/rt_acct input (linux route realms) (default: yes on linux)]),[
+AC_MSG_CHECKING([for /proc/net/rt_acct input])
+AC_MSG_RESULT($withval)
+USE_RTACCT=$withval
+],[
+dnl only check for linux, the kernel we build on might not have route realms
+AC_CHECK_HEADER([linux/rtnetlink.h],[USE_RTACCT=yes],[USE_RTACCT=no])
+])
+if test "$USE_RTACCT" != "no"; then
+	AC_DEFINE_UNQUOTED([RTACCT],["/proc/net/rt_acct"],[enable /proc/net/rt_acct support, default path])
+	INPUT_SYSTEM="$INPUT_SYSTEM rtacct.$OBJEXT"
+fi
+
 AC_ARG_WITH([partitions],AS_HELP_STRING([--with-partitions],[enable /proc/partitions input (diskio) (ARG=PATH)]),[
 AC_MSG_CHECKING([for /proc/diskstats|/proc/partitions input])
 AC_MSG_RESULT($withval)

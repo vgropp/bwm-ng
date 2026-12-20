@@ -145,6 +145,9 @@ static inline int str2in_method(char *optarg) {
 			if (!strcasecmp(optarg,"kstat")) return KSTAT_IN;
 			if (!strcasecmp(optarg,"kstatdisk")) return KSTATDISK_IN;
 #endif 
+#ifdef RTACCT
+        if (!strcasecmp(optarg,"rtacct")) return RTACCT_IN;
+#endif
 #if IOSERVICE_IN
 			if (!strcasecmp(optarg,"ioservice")) return IOSERVICE_IN;
 #endif
@@ -214,6 +217,10 @@ char *token, *value;
         if (value && (strlen(value)<PATH_MAX)) strcpy(PROC_DISKSTATS_FILE,value);		  
     } else if( strcasecmp( token, "PARTITIONSFILE" ) == 0 ) {
         if (value && (strlen(value)<PATH_MAX)) strcpy(PROC_PARTITIONS_FILE,value);		  
+#endif
+#ifdef RTACCT
+    } else if( strcasecmp( token, "RTACCTFILE" ) == 0 ) {
+        if (value && (strlen(value)<PATH_MAX)) strcpy(RTACCT_FILE,value);
 #endif
 #if ALLOW_NETSTATPATH
 #ifdef NETSTAT
@@ -303,6 +310,9 @@ void get_cmdln_options(int argc, char *argv[]) {
 			{"diskstatsfile",1,0,1000},
 			{"partitionsfile",1,0,1001},
 #endif		  
+#ifdef RTACCT
+        {"rtacctfile",1,0,1005},
+#endif
 #if NETSTAT && ALLOW_NETSTATPATH
         {"netstat",1,0,'n'},
 #endif
@@ -417,6 +427,12 @@ void get_cmdln_options(int argc, char *argv[]) {
                strcpy(PROC_PARTITIONS_FILE,optarg);
 				break;
 #endif				
+#ifdef RTACCT
+			case 1005:
+				if (strlen(optarg)<PATH_MAX)
+					strcpy(RTACCT_FILE,optarg);
+				break;
+#endif
 #if IOSERVICE_IN
 			case 1002:
 				long_darwin_disk_names=!long_darwin_disk_names;

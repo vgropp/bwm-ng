@@ -22,7 +22,6 @@
 #include "global_vars.h"
 #include "process.h"
 
-short show_iface(char *instr, char *searchstr,char iface_is_up);
 #if HAVE_GETTIMEOFDAY
 static inline long tvdiff(struct timeval newer, struct timeval older);
 float get_time_delay(int iface_num);

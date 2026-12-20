@@ -85,8 +85,26 @@ if "$BWM" -h | grep -q 'one of:.* disk' && "$BWM" --version > /dev/null; then
 		mv -f "$TMP/disk.new" "$TMP/disk"
 	) &
 fi
+if "$BWM" -h | grep -q rtacctfile && "$BWM" --version > /dev/null; then
+	# 256 realms with 4 counters of 32bit, use the same value for all bytes to not depend on the endianness
+	realms() {
+		dd if=/dev/zero bs=16 count=200 2> /dev/null
+		printf "$1$1$1$1"
+		dd if=/dev/zero bs=16 count=55 2> /dev/null
+	}
+	realms '\001\001\001\001' > "$TMP/rtacct"
+	"$BWM" -i rtacct --rtacctfile "$TMP/rtacct" -o csv -c 2 -t 2000 "$TMP/empty" > "$TMP/rtacct.out" &
+	(
+		sleep 3
+		realms '\002\002\002\002' > "$TMP/rtacct.new"
+		mv -f "$TMP/rtacct.new" "$TMP/rtacct"
+	) &
+	"$BWM" -i rtacct --rtacctfile "$TMP/empty" -o csv -c 1 -t 10 "$TMP/empty" > /dev/null
+	check "broken rtacct" 1 $?
+fi
 wait
 
+[ ! -f "$TMP/rtacct" ] || check "rtacct" "realm200 total 16843009" "$(tail -n 2 "$TMP/rtacct.out" | names)$(delta rtacct total)"
 check "total" 150 "$(delta total total)"
 check "counter reset" 0 "$(delta reset lan)"
 check "total on counter reset" 50 "$(delta reset total)"

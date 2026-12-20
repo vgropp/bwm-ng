@@ -75,6 +75,9 @@ inline void cmdln_printhelp() {
 	 print_help_line("","    --diskstatsfile <file>","filename to read diskstats (Linux 2.6+) from. (" PROC_DISKSTATS ")");
 	 print_help_line("","    --partitionsfile <file>","filename to read diskstats (Linux 2.4) from. (" PROC_PARTITIONS ")");
 #endif	 
+#ifdef RTACCT
+    print_help_line("","    --rtacctfile <file>","filename to read route realms from. (" RTACCT ")");
+#endif
 #if ALLOW_NETSTATPATH
 #ifdef NETSTAT
     print_help_line("-n <path>","-n, --netstat <path>","use <path> as netstat binary");

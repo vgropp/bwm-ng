@@ -7,6 +7,7 @@ unreleased Volker Gropp <bwmng(at)gropp.org>
 	* fix huge peaks if counters are reset or an interface disappears
 	* fix --sumhidden, hidden interfaces are counted for total again
 	* fix number of disk IOs on linux, merged requests are no longer multiplied
+	* add rtacct input for linux route realms (issue #43)
 	* fix crash if neither /proc/diskstats nor /proc/partitions is readable
 	* fix buffer overflow in devstat input and some leaks
 	* add json output (issue #8)

@@ -56,6 +56,7 @@ char check_if_up(char *ifname);
 #include "netstat.h"
 #include "proc_diskstats.h"
 #include "proc_net_dev.h"
+#include "rtacct.h"
 #include "sysctl.h"
 #include "win32.h"
 

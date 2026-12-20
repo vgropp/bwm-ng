@@ -764,10 +764,10 @@ void print_values(unsigned int y,unsigned int x,const char *if_name,t_iface_spee
                     if (input_method!=NETSTAT_IN)
 #endif
                     /* output Bytes/s */
-                    fprintf(tmp_out_file,"%.2Lf%c%.2Lf%c%.2Lf%c",stats_csv_d.bytes.out,csv_char,stats_csv_d.bytes.in,csv_char,stats_csv_d.bytes.total,csv_char);
+                    fprintf(tmp_out_file,"%.2f%c%.2f%c%.2f%c",(double)stats_csv_d.bytes.out,csv_char,(double)stats_csv_d.bytes.in,csv_char,(double)stats_csv_d.bytes.total,csv_char);
                     /* show packets/s and errors/s */
-                    fprintf(tmp_out_file,"%.2Lf%c%.2Lf%c%.2Lf",stats_csv_d.packets.out,csv_char,stats_csv_d.packets.in,csv_char,stats_csv_d.packets.total);
-                    fprintf(tmp_out_file,"%c%.2Lf%c%.2Lf\n",csv_char,stats_csv_d.errors.out,csv_char,stats_csv_d.errors.in);
+                    fprintf(tmp_out_file,"%.2f%c%.2f%c%.2f",(double)stats_csv_d.packets.out,csv_char,(double)stats_csv_d.packets.in,csv_char,(double)stats_csv_d.packets.total);
+                    fprintf(tmp_out_file,"%c%.2f%c%.2f\n",csv_char,(double)stats_csv_d.errors.out,csv_char,(double)stats_csv_d.errors.in);
                 }
 #endif
 			fflush(tmp_out_file);

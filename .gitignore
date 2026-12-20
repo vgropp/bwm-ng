@@ -27,6 +27,7 @@ src/proc_diskstats.o
 src/proc_net_dev.o
 src/process.o
 src/retrieve.o
+src/rtacct.o
 stamp-h1
 src/libstatgrab.o
 .idea

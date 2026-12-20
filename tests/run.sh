@@ -99,4 +99,10 @@ netdev "$TMP/net" lan 1000
 "$BWM" -f "$TMP/net" -o csv -c 1 -t 10 -F "$TMP/outfile" "$TMP/empty"
 check "outfile" 1 "$(grep -c ';total;' "$TMP/outfile")"
 
+if "$BWM" -h | grep -q ', json'; then
+	netdev "$TMP/net" 'a"b' 1000
+	check "json" '{"timestamp":0,"interface":"a\"b","type":"rate","bytes":{"in":0.00,"out":0.00,"total":0.00},"packets":{"in":0.00,"out":0.00,"total":0.00},"errors":{"in":0.00,"out":0.00,"total":0.00}}' \
+		"$("$BWM" -f "$TMP/net" -a 2 -o json -c 1 -t 10 "$TMP/empty" | sed -n '1s/:[0-9.]*,/:0,/p')"
+fi
+
 exit $failed

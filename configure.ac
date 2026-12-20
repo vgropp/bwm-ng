@@ -558,6 +558,16 @@ echo "enable csv output: yes"
 AC_DEFINE_UNQUOTED([CSV],[1],[enable CSV output])
 ])
 
+AC_ARG_ENABLE([json],AS_HELP_STRING([--enable-json],[enable json output (default: yes)]),[
+echo "enable json output: $enableval"
+if [ test $enableval = "yes" ]; then
+    AC_DEFINE_UNQUOTED([JSON],[1],[enable json output])
+fi
+],[
+echo "enable json output: yes"
+AC_DEFINE_UNQUOTED([JSON],[1],[enable json output])
+])
+
 AC_ARG_ENABLE([extendedstats],AS_HELP_STRING([--enable-extendedstats],[enable max, sum and avg stats (default: yes)]),[
 echo "enable extended stats: $enableval"
 if [ test $enableval = "yes" ]; then

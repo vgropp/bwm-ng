@@ -241,7 +241,6 @@
 
 #ifdef CSV
 #define CSV_OUTPUT_METHODS ", csv"
-#define CSV_OUT 2
 #else
 #define CSV_OUTPUT_METHODS
 #endif
@@ -253,9 +252,19 @@
 #define HTML_OUTPUT_METHODS
 #endif
 
-#define OUTPUT_METHODS "plain" CURSES_OUTPUT_METHODS CSV_OUTPUT_METHODS HTML_OUTPUT_METHODS
+#ifdef JSON
+#define JSON_OUTPUT_METHODS ", json"
+#else
+#define JSON_OUTPUT_METHODS
+#endif
+
+#define OUTPUT_METHODS "plain" CURSES_OUTPUT_METHODS CSV_OUTPUT_METHODS HTML_OUTPUT_METHODS JSON_OUTPUT_METHODS
 #define PLAIN_OUT 1
 #define PLAIN_OUT_ONCE 4
+#define CSV_OUT 2
+#define JSON_OUT 6
+/* output methods which print one line for each interface, for scripts */
+#define line_output_method(_n) (_n==CSV_OUT || _n==JSON_OUT)
 
 /* build short options */
 #ifdef PROC_NET_DEV
@@ -282,7 +291,7 @@
 #define CSV_SHORT_OPT
 #endif
 
-#if CSV || HTML
+#if CSV || HTML || JSON
 #define OUTFILE_SHORT_OPT "F:"
 #else
 #define OUTFILE_SHORT_OPT

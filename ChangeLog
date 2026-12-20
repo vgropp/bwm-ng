@@ -6,6 +6,7 @@ unreleased Volker Gropp <bwmng(at)gropp.org>
 	* fix number of disk IOs on linux, merged requests are no longer multiplied
 	* fix crash if neither /proc/diskstats nor /proc/partitions is readable
 	* fix buffer overflow in devstat input and some leaks
+	* add json output (issue #8)
 	* add --outfile as documented, --csvfile still works
 	* --daemon returns 0 on success
 	* fix build with --disable-extendedstats and --disable-configfile

@@ -88,14 +88,14 @@ inline void cmdln_printhelp() {
 #ifdef CSV
     print_help_line("-C <char>","-C, --csvchar <char>","delimiter for csv");
 #endif
-#if CSV || HTML
-    print_help_line("-F <file>","-F, --outfile <file>","output file for csv and html (default stdout)");
+#if CSV || HTML || JSON
+    print_help_line("-F <file>","-F, --outfile <file>","output file for csv, html and json (default stdout)");
 #endif
 #ifdef HTML
     print_help_line("-R <num>","-R, --htmlrefresh <num>","meta refresh for html output");
     print_help_line("-H","-H, --htmlheader","show <html> and <meta> frame for html output");
 #endif
-    print_help_line("-c <num>","-c, --count <num>","number of query/output for plain & csv");
+    print_help_line("-c <num>","-c, --count <num>","number of query/output for plain & csv/json");
 	 print_help_line("-N","-N, --ansiout","disable ansi codes for plain output");
     print_help_line("","","(ie 1 for one single output)");
     printf("\n");

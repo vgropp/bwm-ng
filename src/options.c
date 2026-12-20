@@ -102,6 +102,9 @@ static inline int str2out_method(char *optarg) {
         else
         if (!strcasecmp(optarg,"html")) return HTML_OUT;
 #endif
+#ifdef JSON
+        if (!strcasecmp(optarg,"json")) return JSON_OUT;
+#endif
     }
     return -1;
 }
@@ -228,7 +231,7 @@ char *token, *value;
     } else if( strcasecmp( token, "CSVCHAR" ) == 0 ) {
         if (value) csv_char=value[0];
 #endif
-#if CSV || HTML
+#if CSV || HTML || JSON
     } else if( strcasecmp( token, "OUTFILE" ) == 0 ) {
         if (value) { 
             if (out_file) fclose(out_file);
@@ -307,7 +310,7 @@ void get_cmdln_options(int argc, char *argv[]) {
 #ifdef CSV
         {"csvchar",1,0,'C'},
 #endif
-#if CSV || HTML
+#if CSV || HTML || JSON
         {"outfile",1,0,'F'},
         {"csvfile",1,0,'F'}, /* old name of outfile */
 #endif
@@ -418,7 +421,7 @@ void get_cmdln_options(int argc, char *argv[]) {
 			case 'c':
 				if (optarg) output_count=atol(optarg);
 				break;
-#if CSV || HTML
+#if CSV || HTML || JSON
             case 'F':
                 if (optarg) { 
                     if (out_file) fclose(out_file);

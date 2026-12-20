@@ -147,6 +147,14 @@ To skip the first output with only zeros use:
 bwm-ng -o csv -c 0
 .fi
 .TP
+.BR "json" :
+prints one \fIJSON\fP object per line for each interface and the total. The
+values are per second, for \fBType sum\fP absolute:
+.br
+.nf
+{"timestamp":1.5,"interface":"eth0","type":"rate","bytes":{"in":2.00,"out":1.00,"total":3.00},"packets":{...},"errors":{...}}
+.fi
+.TP
 .BR "html" :
 This is designed for use in the WWW. It uses the CSS file bwm-ng.css in 
 current working dir. "--htmlrefresh" only affects the refresh of the page
@@ -206,8 +214,8 @@ rate/s, \fImax\fP for the maximal value achieved since startup of
 \fBbwm-ng\fP or \fIavg\fP for the average over the last 30 seconds.
 .TP
 .BI "-c, --count " "number"
-number of outputs for \fIPlain\fP and \fICSV\fP output mode. Use '1' for
-once single output. Using '0' in \fICSV\fP mode will skip first output
+number of outputs for \fIPlain\fP, \fICSV\fP and \fIJSON\fP output mode. Use '1' for
+once single output. Using '0' in \fICSV\fP and \fIJSON\fP mode will skip first output
 that always consists of zero values.
 .TP
 .BI "-C, --csvchar " "char"
@@ -215,7 +223,7 @@ specifies the delimiter char for \fICSV\fP mode. The default is ';'.
 .TP
 .BI "-F, --outfile " "filename"
 specifies the use of a \fIoutfile\fP instead of \fIstdout\fP. This option
-only affects \fICSV\fP and \fIHTML\fP mode.
+only affects \fICSV\fP, \fIJSON\fP and \fIHTML\fP mode.
 .TP
 .BI "-R, --htmlrefresh " "seconds"
 sets the \fIHTML\fP Meta refresh field to seconds in \fIHTML\fP mode. 
@@ -266,7 +274,7 @@ is 30 seconds or 2*\fItimeout\fP.
 .TP
 .BI "-D, --daemon " "[value]"
 fork into background and daemonize if given and the optional value is not 0.
-This only affects \fIHTML\fP and \fICSV\fP mode and \fI--outfile\fP is 
+This only affects \fIHTML\fP, \fICSV\fP and \fIJSON\fP mode and \fI--outfile\fP is 
 required.
 .TP
 .BI "-h, --help " ""

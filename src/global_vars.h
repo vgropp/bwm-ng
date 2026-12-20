@@ -63,7 +63,7 @@ EXTERN char *iface_list;
 #ifdef CSV
 EXTERN char csv_char;
 #endif
-#if CSV || HTML
+#if CSV || HTML || JSON
 EXTERN FILE *out_file;
 EXTERN char *out_file_path;
 #endif

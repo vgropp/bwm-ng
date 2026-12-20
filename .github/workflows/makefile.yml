@@ -1,10 +1,10 @@
 name: Makefile CI
 
-# every change is checked once: in its pull request, but for renovate always on the branch,
-# as it merges without one. its pull requests are skipped, they show the result of the branch
+# every commit is checked once: pull requests and what is merged to main. renovate is always
+# checked on its branch, so skip its pull requests and the same commit again on main
 on:
   push:
-    branches: [ 'renovate/**' ]
+    branches: [ main, 'renovate/**' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   linux:
-    if: github.event.pull_request.user.login != 'renovate[bot]'
+    if: github.event.pull_request.user.login != 'renovate[bot]' && !(github.ref_name == 'main' && github.actor == 'renovate[bot]')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -42,7 +42,7 @@ jobs:
       run: make check || { cat tests/*.log; exit 1; }
 
   linux-sanitizer:
-    if: github.event.pull_request.user.login != 'renovate[bot]'
+    if: github.event.pull_request.user.login != 'renovate[bot]' && !(github.ref_name == 'main' && github.actor == 'renovate[bot]')
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,7 +59,7 @@ jobs:
       run: sudo tests/rtacct.sh || [ $? = 77 ]
 
   linux-32bit:
-    if: github.event.pull_request.user.login != 'renovate[bot]'
+    if: github.event.pull_request.user.login != 'renovate[bot]' && !(github.ref_name == 'main' && github.actor == 'renovate[bot]')
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,7 +76,7 @@ jobs:
 
   # musl and busybox, like openwrt
   linux-musl:
-    if: github.event.pull_request.user.login != 'renovate[bot]'
+    if: github.event.pull_request.user.login != 'renovate[bot]' && !(github.ref_name == 'main' && github.actor == 'renovate[bot]')
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -88,7 +88,7 @@ jobs:
           { make check || { cat tests/*.log; exit 1; }; }'
 
   windows:
-    if: github.event.pull_request.user.login != 'renovate[bot]'
+    if: github.event.pull_request.user.login != 'renovate[bot]' && !(github.ref_name == 'main' && github.actor == 'renovate[bot]')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -106,7 +106,7 @@ jobs:
       run: make
 
   macos:
-    if: github.event.pull_request.user.login != 'renovate[bot]'
+    if: github.event.pull_request.user.login != 'renovate[bot]' && !(github.ref_name == 'main' && github.actor == 'renovate[bot]')
     runs-on: macos-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -125,7 +125,7 @@ jobs:
         ./src/bwm-ng -i ioservice -o csv -c 1
 
   freebsd:
-    if: github.event.pull_request.user.login != 'renovate[bot]'
+    if: github.event.pull_request.user.login != 'renovate[bot]' && !(github.ref_name == 'main' && github.actor == 'renovate[bot]')
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

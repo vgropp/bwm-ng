@@ -1,8 +1,17 @@
-Changes in 0.6.3:
+Changes in 0.7:
 
-   * remove outdated copyright and email
-   * Merge pull request #25 from fweimer/patch-1 AC_QEF_C_NORETURN: Include <stdlib.h> for exit
-   * Merge pull request #27 from ofalk/master Fix potential write to unallocated memory.
-   * Merge pull request #28 from vgropp/#2-fix-csv-bits feat: #2 output bits in csv
-   * Merge pull request #29 from vgropp/#2-fix-csv-bits fix(doc): #2 output bits in csv
-   * Merge pull request #32 from vgropp/new-netstat-#5 feat: add support for newer (2016+) linux netstat #5
+   NOTE: ALLIF in the config file works now, it was always handled like 1
+   before. with ALLIF=0 only the interfaces in INTERFACES are shown. if you
+   copied bwm-ng.conf-example and see no interfaces anymore, remove
+   INTERFACES=eth0 from your config
+
+   * add json output (issue #8)
+   * add --sort and key 'o' to sort the interfaces (issue #11)
+   * add --min-bandwidth and --max-bandwidth for a fixed scale in curses2 (issue #12)
+   * add rtacct input for linux route realms (issue #43)
+   * add --outfile as documented, --csvfile still works
+   * fix huge peaks if counters are reset or an interface disappears
+   * fix number of disk IOs on linux, merged requests are no longer multiplied
+   * fix curses output if there are more interfaces than lines
+   * fix several crashes, memory errors and leaks
+   * escape interface names in html, replace control chars in all outputs

@@ -1,4 +1,4 @@
-unreleased Volker Gropp <bwmng(at)gropp.org>
+2026-12-20 (0.7) Volker Gropp <bwmng(at)gropp.org>
 
 	* fix ALLIF in config file, it was always handled like 1 before.
 	  NOTE: with ALLIF=0 only the interfaces in INTERFACES are shown now. if you

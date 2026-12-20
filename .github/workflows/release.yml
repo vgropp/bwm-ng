@@ -1,10 +1,16 @@
 name: Release
 
 # push a tag like v0.7 to get a draft release with all files, it has to be published by hand.
-# started by hand on a branch it only builds the files, without a release
+# without a tag it only builds the files, to test changes of the version, the packed files or this workflow.
+# everything else is checked by makefile.yml
 on:
   push:
     tags: [ 'v*' ]
+    branches: [ 'renovate/**' ]
+    paths: [ .github/workflows/release.yml, configure.ac, '**/Makefile.am' ]
+  pull_request:
+    branches: [ main ]
+    paths: [ .github/workflows/release.yml, configure.ac, '**/Makefile.am' ]
   workflow_dispatch:
 
 permissions:
@@ -14,10 +20,12 @@ concurrency:
   group: release-${{ github.ref }}
 
 jobs:
+  # for renovate the branch is checked, not the pull request. all other jobs need this one
   source:
+    if: github.event.pull_request.user.login != 'renovate[bot]'
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
     - name: setup
@@ -31,7 +39,7 @@ jobs:
         [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "tag is $GITHUB_REF_NAME, but configure.ac has $version"; exit 1; }
     - name: build and check
       run: make distcheck
-    - uses: actions/upload-artifact@v7
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: source
         path: bwm-ng-*.tar.gz
@@ -51,7 +59,7 @@ jobs:
     env:
       ARCH: ${{ matrix.arch }}
     steps:
-    - uses: actions/download-artifact@v8
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: source
     - name: build and check
@@ -78,7 +86,7 @@ jobs:
         cp bwm-ng bwm-ng.1 bwm-ng.conf-example bwm-ng.css README NEWS COPYING LICENSE.libs "../$dir"
         cd ..
         tar czf "dist/$dir.tar.gz" --owner=0 --group=0 "$dir"
-    - uses: actions/upload-artifact@v7
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: linux-${{ matrix.arch }}
         path: dist/*
@@ -91,7 +99,7 @@ jobs:
     env:
       MACOSX_DEPLOYMENT_TARGET: '11.0'
     steps:
-    - uses: actions/download-artifact@v8
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: source
     - name: build and check
@@ -118,7 +126,7 @@ jobs:
         cp bwm-ng bwm-ng.1 bwm-ng.conf-example bwm-ng.css README NEWS COPYING "../$dir"
         cd ..
         tar czf "dist/$dir.tar.gz" "$dir"
-    - uses: actions/upload-artifact@v7
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: macos
         path: dist/*
@@ -128,7 +136,7 @@ jobs:
     needs: source
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/download-artifact@v8
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: source
     - name: install compiler
@@ -149,7 +157,7 @@ jobs:
         cp bwm-ng.conf-example bwm-ng.css README NEWS COPYING "../$dir"
         cd ..
         zip -r "dist/$dir.zip" "$dir"
-    - uses: actions/upload-artifact@v7
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: windows
         path: dist/*
@@ -163,7 +171,7 @@ jobs:
     permissions:
       contents: write
     steps:
-    - uses: actions/download-artifact@v8
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         path: dist
         merge-multiple: true

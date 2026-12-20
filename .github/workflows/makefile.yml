@@ -1,16 +1,20 @@
 name: Makefile CI
 
+# every change is checked once: in its pull request, but for renovate always on the branch,
+# as it merges without one. its pull requests are skipped, they show the result of the branch
 on:
   push:
-    branches: [ main ]
+    branches: [ 'renovate/**' ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   linux:
+    if: github.event.pull_request.user.login != 'renovate[bot]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -27,7 +31,7 @@ jobs:
         - "--without-getopt_long"
         - "--disable-extendedstats --disable-csv --disable-html --disable-json --disable-configfile --without-ncurses --without-curses --without-getopt_long"
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: setup
       run: autoreconf -v -i -s -W all
     - name: configure
@@ -38,9 +42,10 @@ jobs:
       run: make check || { cat tests/*.log; exit 1; }
 
   linux-sanitizer:
+    if: github.event.pull_request.user.login != 'renovate[bot]'
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: setup
       run: autoreconf -v -i -s -W all
     - name: configure
@@ -54,9 +59,10 @@ jobs:
       run: sudo tests/rtacct.sh || [ $? = 77 ]
 
   linux-32bit:
+    if: github.event.pull_request.user.login != 'renovate[bot]'
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: install compiler
       run: sudo apt-get update && sudo apt-get install -y gcc-multilib
     - name: setup
@@ -70,9 +76,10 @@ jobs:
 
   # musl and busybox, like openwrt
   linux-musl:
+    if: github.event.pull_request.user.login != 'renovate[bot]'
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: build and check
       run: |
         docker run --rm -v "$PWD:/src" -w /src alpine:latest sh -c '
@@ -81,13 +88,14 @@ jobs:
           { make check || { cat tests/*.log; exit 1; }; }'
 
   windows:
+    if: github.event.pull_request.user.login != 'renovate[bot]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         host: [ i686-w64-mingw32, x86_64-w64-mingw32 ]
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: install compiler
       run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64
     - name: setup
@@ -98,9 +106,10 @@ jobs:
       run: make
 
   macos:
+    if: github.event.pull_request.user.login != 'renovate[bot]'
     runs-on: macos-latest
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: install autotools
       run: brew install autoconf automake
     - name: setup
@@ -116,9 +125,10 @@ jobs:
         ./src/bwm-ng -i ioservice -o csv -c 1
 
   freebsd:
+    if: github.event.pull_request.user.login != 'renovate[bot]'
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: build and run
       uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
       with:

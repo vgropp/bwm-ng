@@ -131,6 +131,11 @@ static inline const char *input2str(void) {
 				return "kstatdisk";
 				break;
 #endif
+#ifdef RTACCT
+        case RTACCT_IN:
+            return "route realms";
+            break;
+#endif
 #if IOSERVICE_IN
 		  case IOSERVICE_IN:
 				return "ioservice disk IO";

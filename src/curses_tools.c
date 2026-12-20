@@ -67,7 +67,12 @@ void handle_gui_input(char c) {
 			do {
 				input_method=input_method<<1;
 				if (input_method>INPUT_MASK) input_method=1;
-			} while (!(input_method & INPUT_MASK)); 
+			} while (!(input_method & INPUT_MASK)
+#ifdef RTACCT
+					/* not all kernels have route realms */
+					|| (input_method==RTACCT_IN && access(RTACCT_FILE,R_OK)!=0)
+#endif
+					);
             /* switched input, reset iface stats */
             free_iface_stats();
             break;

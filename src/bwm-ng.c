@@ -162,6 +162,9 @@ static inline void init(void) {
 #ifdef PROC_DISKSTATS
    strncpy(PROC_DISKSTATS_FILE,PROC_DISKSTATS,PATH_MAX);
 #endif
+#ifdef RTACCT
+   strcpy(RTACCT_FILE,RTACCT);
+#endif
 #ifdef PROC_PARTITIONS
    strncpy(PROC_PARTITIONS_FILE,PROC_PARTITIONS,PATH_MAX);
 #endif

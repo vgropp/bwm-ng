@@ -65,6 +65,10 @@ sysctl systemcall.
 .BR "netstat" :
 This is a Backup for systems without the above, or other problems.
 .TP
+.BR "rtacct" :
+Shows the Linux route realms using /proc/net/rt_acct. The names are read from
+\fIrt_realms\fP of iproute2. Unused realms are only shown with \fI--allif 2\fP.
+.TP
 .BR "libstatgrab" :
 .B bwm-ng
 can use the external library libstatgrab to gather the data. please 
@@ -187,6 +191,10 @@ selects the file to parse in \fBdisk input method\fP. This is usually
 .BI "    --partitionsfile " "filename"
 selects the file to parse in \fBdisk input method\fP on older Kernel.
 This is usually \fI/proc/partitions\fP.
+.TP
+.BI "    --rtacctfile " "filename"
+selects the file to parse in \fBrtacct input method\fP. This is usually
+\fI/proc/net/rt_acct\fP.
 .TP
 .BI "-n, --netstat " "path"
 specifies the binary to execute for \fBnetstat input method\fP. Because

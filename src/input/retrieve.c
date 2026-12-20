@@ -101,6 +101,11 @@ void get_iface_stats(char _n) {
             get_disk_stats_proc(_n);
             break;
 #endif
+#ifdef RTACCT
+        case RTACCT_IN:
+            get_iface_stats_rtacct(_n);
+            break;
+#endif
 #if IOSERVICE_IN
 		  case IOSERVICE_IN:
 				get_disk_stats_ioservice(_n);

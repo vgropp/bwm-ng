@@ -1,0 +1,185 @@
+name: Release
+
+# push a tag like v0.7 to get a draft release with all files, it has to be published by hand.
+# started by hand on a branch it only builds the files, without a release
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+    - name: setup
+      run: autoreconf -v -i -s -W all
+    - name: configure
+      run: ./configure
+    - name: check version
+      if: github.ref_type == 'tag'
+      run: |
+        version=$(sed -n 's/^PACKAGE_VERSION *= *//p' Makefile)
+        [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "tag is $GITHUB_REF_NAME, but configure.ac has $version"; exit 1; }
+    - name: build and check
+      run: make distcheck
+    - uses: actions/upload-artifact@v7
+      with:
+        name: source
+        path: bwm-ng-*.tar.gz
+        if-no-files-found: error
+
+  # static with musl, so it runs on every distribution
+  linux:
+    needs: source
+    strategy:
+      matrix:
+        include:
+        - arch: x86_64
+          runner: ubuntu-latest
+        - arch: arm64
+          runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: source
+    - name: build and check
+      run: |
+        mkdir src && tar xzf bwm-ng-*.tar.gz -C src --strip-components=1
+        docker run --rm -v "$PWD/src:/src" -w /src alpine:latest sh -e -c '
+          apk add gcc make musl-dev ncurses-dev ncurses-static linux-headers
+          ./configure LDFLAGS=-static
+          make
+          make check || { cat tests/*.log; exit 1; }
+          strip -o bwm-ng src/bwm-ng
+          {
+            echo "This binary contains musl libc (MIT license, https://musl.libc.org) and ncurses:"
+            echo
+            sed "/\*\/$/q" /usr/include/curses.h
+          } > LICENSE.libs'
+        file src/bwm-ng | grep static
+        src/bwm-ng -o plain -c 1
+    - name: pack
+      run: |
+        dir=$(basename bwm-ng-*.tar.gz .tar.gz)-linux-$ARCH
+        mkdir -p "$dir" dist
+        cd src
+        cp bwm-ng bwm-ng.1 bwm-ng.conf-example bwm-ng.css README NEWS COPYING LICENSE.libs "../$dir"
+        cd ..
+        tar czf "dist/$dir.tar.gz" --owner=0 --group=0 "$dir"
+    - uses: actions/upload-artifact@v7
+      with:
+        name: linux-${{ matrix.arch }}
+        path: dist/*
+        if-no-files-found: error
+
+  # needs only libraries which are part of the system. it is not signed by apple
+  macos:
+    needs: source
+    runs-on: macos-latest
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: source
+    - name: build and check
+      run: |
+        mkdir src && tar xzf bwm-ng-*.tar.gz -C src --strip-components=1
+        cd src
+        ./configure
+        make
+        strip -o bwm-ng src/bwm-ng
+        codesign --force --sign - bwm-ng
+        file bwm-ng | grep arm64
+        otool -L bwm-ng
+        if otool -L bwm-ng | tail -n +2 | grep -vE '^[[:space:]]+(/usr/lib/|/System/)'; then
+          echo "needs a library which is not part of the system"
+          exit 1
+        fi
+        ./bwm-ng -o plain -c 1
+        ./bwm-ng -i ioservice -o csv -c 1
+    - name: pack
+      run: |
+        dir=$(basename bwm-ng-*.tar.gz .tar.gz)-macos-arm64
+        mkdir -p "$dir" dist
+        cd src
+        cp bwm-ng bwm-ng.1 bwm-ng.conf-example bwm-ng.css README NEWS COPYING "../$dir"
+        cd ..
+        tar czf "dist/$dir.tar.gz" "$dir"
+    - uses: actions/upload-artifact@v7
+      with:
+        name: macos
+        path: dist/*
+        if-no-files-found: error
+
+  windows:
+    needs: source
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: source
+    - name: install compiler
+      run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64
+    - name: build
+      run: |
+        mkdir src && tar xzf bwm-ng-*.tar.gz -C src --strip-components=1
+        cd src
+        ./configure --host=x86_64-w64-mingw32 --with-win32 --without-procnetdev --without-diskstats --without-curses --without-netstatlinux LDFLAGS=-static
+        make
+    - name: pack
+      run: |
+        dir=$(basename bwm-ng-*.tar.gz .tar.gz)-windows-x86_64
+        mkdir -p "$dir" dist
+        x86_64-w64-mingw32-strip -o "$dir/bwm-ng.exe" src/src/bwm-ng.exe
+        cp /usr/share/doc/mingw-w64-x86-64-dev/copyright "$dir/LICENSE.libs"
+        cd src
+        cp bwm-ng.conf-example bwm-ng.css README NEWS COPYING "../$dir"
+        cd ..
+        zip -r "dist/$dir.zip" "$dir"
+    - uses: actions/upload-artifact@v7
+      with:
+        name: windows
+        path: dist/*
+        if-no-files-found: error
+
+  # the only job which is allowed to write
+  draft:
+    if: github.ref_type == 'tag'
+    needs: [ source, linux, macos, windows ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        path: dist
+        merge-multiple: true
+    - name: create draft
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        # never touch an existing release
+        if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+          echo "release $GITHUB_REF_NAME exists already, delete it first"
+          exit 1
+        fi
+        version=${GITHUB_REF_NAME#v}
+        tar xzOf "dist/bwm-ng-$version.tar.gz" "bwm-ng-$version/NEWS" > notes
+        cd dist
+        sha256sum -- * > ../SHA256SUMS
+        mv ../SHA256SUMS .
+        gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes-file ../notes -- *

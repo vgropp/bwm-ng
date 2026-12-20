@@ -49,6 +49,9 @@ jobs:
       run: make
     - name: check
       run: make check || { cat tests/*.log; exit 1; }
+    # namespaces are restricted for normal users there, 77 is skipped
+    - name: check route realms
+      run: sudo tests/rtacct.sh || [ $? = 77 ]
 
   linux-32bit:
     runs-on: ubuntu-latest

@@ -440,6 +440,8 @@ void print_values(unsigned int y,unsigned int x,const char *if_name,t_iface_spee
     switch (output_method) {
 #ifdef HAVE_CURSES		
         case CURSES_OUT:
+            /* no space left, else the values would end up in the last line */
+            if (y>=(unsigned int)LINES) break;
             mvwprintw(stdscr,y,x,"%15s:",if_name); /* output the name */
 #if HAVE_WATTRON            
             if (stats.errors.in && output_unit!=ERRORS_OUT) wattron(stdscr, A_REVERSE);

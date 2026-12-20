@@ -10,6 +10,7 @@ unreleased Volker Gropp <bwmng(at)gropp.org>
 	* --daemon returns 0 on success
 	* fix build with --disable-extendedstats and --disable-configfile
 	* dont do the cleanup inside of signal handlers
+	* fix curses output if there are more interfaces than lines
 	* fix scale and average in curses2 output
 	* fix html table rows
 	* add make check

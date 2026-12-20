@@ -318,6 +318,7 @@ int process_if_data (int hidden_if, t_iface_speed_stats tmp_if_stats,t_iface_spe
 /* handles and calls output totals of all interfaces */
 void finish_iface_stats (char verbose, t_iface_speed_stats stats, int hidden_if, int iface_number) {
     int i;
+    int total_row=6+iface_number-hidden_if;
 #if HAVE_GETTIMEOFDAY
     struct timeval now;
     float multiplier=0.0f;
@@ -344,13 +345,15 @@ void finish_iface_stats (char verbose, t_iface_speed_stats stats, int hidden_if,
     if (verbose) {
         /* output total ifaces stats */
 #ifdef HAVE_CURSES		
-        if (output_method==CURSES_OUT)
-            mvwprintw(stdscr,5+iface_number-hidden_if,2,"------------------------------------------------------------------------------");
-        else 
+        if (output_method==CURSES_OUT) {
+            /* always show the total, even if there are too many ifaces for the window */
+            if (total_row>=LINES) total_row=LINES-1;
+            mvwprintw(stdscr,total_row-1,2,"------------------------------------------------------------------------------");
+        } else
 #endif			
 			if (output_method==PLAIN_OUT || output_method==PLAIN_OUT_ONCE)
 				printf("%s------------------------------------------------------------------------------\n",output_method==PLAIN_OUT ? " " : "");
-        print_values(6+iface_number-hidden_if,2,"total",stats,multiplier,if_stats_total);
+        print_values(total_row,2,"total",stats,multiplier,if_stats_total);
     }
 	if (output_method==PLAIN_OUT)
 		for (i=0;i<if_count-iface_number;i++) printf("%70s\n"," "); /* clear unused lines */

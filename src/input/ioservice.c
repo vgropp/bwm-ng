@@ -74,6 +74,7 @@ void get_disk_stats_ioservice (char verbose) {
 			if (props2) {
 				dstats = CFDictionaryGetValue(props2, CFSTR(kIOBlockStorageDriverStatisticsKey));
 				if (dstats) {
+					memset(&tmp_if_stats,0,sizeof(tmp_if_stats));
 					value = CFDictionaryGetValue (dstats,CFSTR(kIOBlockStorageDriverStatisticsBytesReadKey));
 					if (value)
 						CFNumberGetValue(value, kCFNumberSInt64Type, &tmp_if_stats.bytes.in);

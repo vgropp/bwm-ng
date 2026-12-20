@@ -6,17 +6,125 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
-  build:
-
+  linux:
     runs-on: ubuntu-latest
-
+    strategy:
+      fail-fast: false
+      matrix:
+        options:
+        - ""
+        - "--disable-extendedstats"
+        - "--disable-csv"
+        - "--disable-html"
+        - "--disable-configfile"
+        - "--without-ncurses --without-curses"
+        - "--without-time"
+        - "--without-getopt_long"
+        - "--disable-extendedstats --disable-csv --disable-html --disable-configfile --without-ncurses --without-curses --without-getopt_long"
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
+    - name: setup
+      run: autoreconf -v -i -s -W all
+    - name: configure
+      run: ./configure ${{ matrix.options }}
+    - name: build
+      run: make
+    - name: check
+      run: make check || { cat tests/*.log; exit 1; }
+
+  linux-sanitizer:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: setup
+      run: autoreconf -v -i -s -W all
+    - name: configure
+      run: ./configure CFLAGS="-g -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all"
+    - name: build
+      run: make
+    - name: check
+      run: make check || { cat tests/*.log; exit 1; }
+
+  linux-32bit:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: install compiler
+      run: sudo apt-get update && sudo apt-get install -y gcc-multilib
+    - name: setup
+      run: autoreconf -v -i -s -W all
+    - name: configure
+      run: ./configure CC="gcc -m32"
+    - name: build
+      run: make
+    - name: check
+      run: make check || { cat tests/*.log; exit 1; }
+
+  # musl and busybox, like openwrt
+  linux-musl:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: build and check
+      run: |
+        docker run --rm -v "$PWD:/src" -w /src alpine:latest sh -c '
+          apk add autoconf automake make gcc musl-dev ncurses-dev linux-headers &&
+          autoreconf -v -i -s && ./configure && make &&
+          { make check || { cat tests/*.log; exit 1; }; }'
+
+  windows:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [ i686-w64-mingw32, x86_64-w64-mingw32 ]
+    steps:
+    - uses: actions/checkout@v7
+    - name: install compiler
+      run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64
+    - name: setup
+      run: autoreconf -v -i -s -W all
+    - name: configure
+      run: ./configure --host=${{ matrix.host }} --with-win32 --without-procnetdev --without-diskstats --without-curses --without-netstatlinux
+    - name: build
+      run: make
+
+  macos:
+    runs-on: macos-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: install autotools
+      run: brew install autoconf automake
     - name: setup
       run: autoreconf -v -i -s -W all
     - name: configure
       run: ./configure
     - name: build
       run: make
+    - name: run
+      run: |
+        ./src/bwm-ng -h
+        ./src/bwm-ng -o plain -c 1
+        ./src/bwm-ng -i ioservice -o csv -c 1
 
+  freebsd:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: build and run
+      uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
+      with:
+        usesh: true
+        prepare: pkg install -y autoconf automake
+        run: |
+          set -e
+          autoreconf -v -i -s
+          ./configure
+          make
+          ./src/bwm-ng -h
+          ./src/bwm-ng -o plain -c 1
+          ./src/bwm-ng -i devstat -o csv -c 2

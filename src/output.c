@@ -229,10 +229,12 @@ int print_header(int option) {
 		        fprintf(tmp_out_file,"<link rel=\"stylesheet\" href=\"bwm-ng.css\" type=\"text/css\" media=\"screen,projection,print\">\n");
 		        fprintf(tmp_out_file,"<title>bwm-ng stats</title>\n</head>\n<body>\n");
 			}
-	        fprintf(tmp_out_file,"<div class=\"bwm-ng-header\">bwm-ng bwm-ng v" VERSION " (refresh %is); input: ",html_refresh);
+	        fprintf(tmp_out_file,"<div class=\"bwm-ng-header\">bwm-ng v" VERSION " (refresh %is); input: ",html_refresh);
             fprintf(tmp_out_file,"%s", input2str());
             fprintf(tmp_out_file,"%s", show_all_if2str());
+#if EXTENDED_STATS
             if (output_type==SUM_OUT) fprintf(tmp_out_file,"<br>Started: %s", start_time);
+#endif
 	        fprintf(tmp_out_file,"</div><table class=\"bwm-ng-output\">");
 			fprintf(tmp_out_file,"<tr class=\"bwm-ng-head\"><td class=\"bwm-ng-name\">Interface</td><td>Rx</td><td>Tx</td><td>Total</td></tr>");
 			break;
@@ -242,7 +244,9 @@ int print_header(int option) {
 			if (output_method==PLAIN_OUT && ansi_output) printf("\033[1;2H");
 
 	        printf("bwm-ng v" VERSION " (delay %2.3fs); ", (float)delay/1000);
+#if EXTENDED_STATS
 			if (output_method==PLAIN_OUT && output_type==SUM_OUT) printf("started: %s; ", start_time);
+#endif
             if (output_method==PLAIN_OUT) printf(ansi_output ? "\033[2;2H" : "\n");
             printf("input: %s%s", input2str(), show_all_if2str());
             if (output_method==PLAIN_OUT) printf("; press 'ctrl-c' to end this\n");
@@ -419,12 +423,13 @@ char *values2str(char mode,t_iface_speed_stats stats,t_iface_stats full_stats,fl
 /* do the actual output */
 void print_values(unsigned int y,unsigned int x,const char *if_name,t_iface_speed_stats stats,float multiplier,t_iface_stats full_stats) {
    char buffer[50];
+#if CSV
    struct timeval now;
+   t_iface_speed_stats *stats_csv = NULL;
+#endif
 #if CSV || HTML
 	FILE *tmp_out_file;
 #endif
-   t_iface_speed_stats *stats_csv = NULL;
-   t_double_types stats_csv_d;
 #ifdef HAVE_CURSES
 	unsigned int row=0;
 	unsigned int col=0;
@@ -461,7 +466,7 @@ void print_values(unsigned int y,unsigned int x,const char *if_name,t_iface_spee
 #endif            
             break;
         case CURSES2_OUT:
-	  if (cols<48 || rows<45) mvwprintw(stdscr,1,2,"window size too small.\n  it has to be at least 49x46.");
+	  if (cols<48 || rows<45) mvwprintw(stdscr,1,2,"window size too small.\n  it has to be at least 48x45.");
 	  else {
 	    if (show_only_if+5==y) { /* show only one interface at a time */
 	      width=(cols-3-16-4)/3;
@@ -481,8 +486,8 @@ void print_values(unsigned int y,unsigned int x,const char *if_name,t_iface_spee
 		j=(int)(full_stats.sum.bytes.out/1024);
 		break;
 	      case AVG_OUT:
-		i=(int)(full_stats.avg.item_sum.bytes.in/1024);
-		j=(int)(full_stats.avg.item_sum.bytes.out/1024);
+		i=(int)(full_stats.avg.item_sum.bytes.in/full_stats.avg.items/1024);
+		j=(int)(full_stats.avg.item_sum.bytes.out/full_stats.avg.items/1024);
 		break;
 #endif
 	      };
@@ -497,7 +502,7 @@ void print_values(unsigned int y,unsigned int x,const char *if_name,t_iface_spee
 		/* print scale */
 		scale=max_rt/32;
 		if (max_rt>=1024) for (row=0;row<=31;row++) mvwprintw(stdscr,row+3,34+cols-48,"%2.2fM|",(float)(max_rt-row*scale)/1024);
-		else for (row=0;row<=31;row++) mvwprintw(stdscr,row+3,3+cols-484,"%4uk|",max_rt-row*scale);
+		else for (row=0;row<=31;row++) mvwprintw(stdscr,row+3,34+cols-48,"%4uk|",max_rt-row*scale);
 	      };
 	      /* print bar (incoming) */
 	      if (i>0) { if (i<(max_rt-31*scale)) i=1; else i=(i-(max_rt-31*scale))/scale+2; };
@@ -536,7 +541,7 @@ void print_values(unsigned int y,unsigned int x,const char *if_name,t_iface_spee
             fprintf(tmp_out_file,"%s</span> </td><td class=\"bwm-ng-total\"><span class=\"bwm-ng-%s\">",
                     values2str(1,stats,full_stats,multiplier,buffer,49),
                     ((stats.errors.out || stats.errors.in) && output_unit!=ERRORS_OUT) ? "error" : "dummy" );
-            fprintf(tmp_out_file,"%s</span></td><tr>\n",values2str(2,stats,full_stats,multiplier,buffer,49));
+            fprintf(tmp_out_file,"%s</span></td></tr>\n",values2str(2,stats,full_stats,multiplier,buffer,49));
 			fflush(tmp_out_file);
             break;
 #endif
@@ -545,7 +550,6 @@ void print_values(unsigned int y,unsigned int x,const char *if_name,t_iface_spee
 				tmp_out_file=out_file==NULL ? stdout : out_file;
                 gettimeofday(&now, NULL);
                 fprintf(tmp_out_file,"%1.6f%c%s%c",(((double)now.tv_sec * 1000000.0) + (double)now.tv_usec) / 1000000.0,csv_char,if_name,csv_char);
-				if (output_type == RATE_OUT || output_type == SUM_OUT) {
                 if (output_type == RATE_OUT) {
                     stats_csv = &stats;
 #if !NETSTAT_BSD_BYTES && !NETSTAT_NETBSD && NETSTAT
@@ -566,7 +570,9 @@ void print_values(unsigned int y,unsigned int x,const char *if_name,t_iface_spee
 #endif
                     fprintf(tmp_out_file,"%.2f%c%.2f%c%.2f%c%llu%c%llu\n",(double)(stats_csv->bytes.out*multiplier*8),csv_char,(double)(stats_csv->bytes.in*multiplier*8),
                         csv_char,(double)((stats_csv->bytes.out+stats_csv->bytes.in)*multiplier*8),csv_char,stats_csv->bytes.in*8,csv_char,stats_csv->bytes.out*8);
-                } else {
+                }
+#if EXTENDED_STATS
+                else if (output_type == SUM_OUT) {
                     stats_csv = &full_stats.sum;
 #if !NETSTAT_BSD_BYTES && !NETSTAT_NETBSD && NETSTAT
                     if (input_method!=NETSTAT_IN)
@@ -576,30 +582,31 @@ void print_values(unsigned int y,unsigned int x,const char *if_name,t_iface_spee
                     /* show packets and errors */
                     fprintf(tmp_out_file,"%llu%c%llu%c%llu",stats_csv->packets.out,csv_char,stats_csv->packets.in,csv_char,(stats_csv->packets.out+stats_csv->packets.in));
                     fprintf(tmp_out_file,"%c%llu%c%llu\n",csv_char,stats_csv->errors.out,csv_char,stats_csv->errors.in);
+                } else { /* MAX_OUT or AVG_OUT */
+                    t_double_types stats_csv_d;
+                    if (output_type == MAX_OUT)
+                        stats_csv_d = full_stats.max;
+                    else {
+                        stats_csv_d.bytes.out = full_stats.avg.item_sum.bytes.out/full_stats.avg.items;
+                        stats_csv_d.bytes.in = full_stats.avg.item_sum.bytes.in/full_stats.avg.items;
+                        stats_csv_d.bytes.total = full_stats.avg.item_sum.bytes.total/full_stats.avg.items;
+                        stats_csv_d.packets.out = full_stats.avg.item_sum.packets.out/full_stats.avg.items;
+                        stats_csv_d.packets.in = full_stats.avg.item_sum.packets.in/full_stats.avg.items;
+                        stats_csv_d.packets.total = full_stats.avg.item_sum.packets.total/full_stats.avg.items;
+                        stats_csv_d.errors.out = full_stats.avg.item_sum.errors.out/full_stats.avg.items;
+                        stats_csv_d.errors.in = full_stats.avg.item_sum.errors.in/full_stats.avg.items;
+                        stats_csv_d.errors.total = full_stats.avg.item_sum.errors.total/full_stats.avg.items;
                     }
-            } else { /* MAX_OUT or AVG_OUT */
-                if (output_type == MAX_OUT)
-                    stats_csv_d = full_stats.max;
-                else {
-                    stats_csv_d.bytes.out = full_stats.avg.item_sum.bytes.out/full_stats.avg.items;
-                    stats_csv_d.bytes.in = full_stats.avg.item_sum.bytes.in/full_stats.avg.items;
-                    stats_csv_d.bytes.total = full_stats.avg.item_sum.bytes.total/full_stats.avg.items;
-                    stats_csv_d.packets.out = full_stats.avg.item_sum.packets.out/full_stats.avg.items;
-                    stats_csv_d.packets.in = full_stats.avg.item_sum.packets.in/full_stats.avg.items;
-                    stats_csv_d.packets.total = full_stats.avg.item_sum.packets.total/full_stats.avg.items;
-                    stats_csv_d.errors.out = full_stats.avg.item_sum.errors.out/full_stats.avg.items;
-                    stats_csv_d.errors.in = full_stats.avg.item_sum.errors.in/full_stats.avg.items;
-                    stats_csv_d.errors.total = full_stats.avg.item_sum.errors.total/full_stats.avg.items;
-                }
 #if !NETSTAT_BSD_BYTES && !NETSTAT_NETBSD && NETSTAT
-                if (input_method!=NETSTAT_IN)
+                    if (input_method!=NETSTAT_IN)
 #endif
-                /* output Bytes/s */
-                fprintf(tmp_out_file,"%.2Lf%c%.2Lf%c%.2Lf%c",stats_csv_d.bytes.out,csv_char,stats_csv_d.bytes.in,csv_char,stats_csv_d.bytes.total,csv_char);
-                /* show packets/s and errors/s */
-                fprintf(tmp_out_file,"%.2Lf%c%.2Lf%c%.2Lf",stats_csv_d.packets.out,csv_char,stats_csv_d.packets.in,csv_char,stats_csv_d.packets.total);
-                fprintf(tmp_out_file,"%c%.2Lf%c%.2Lf\n",csv_char,stats_csv_d.errors.out,csv_char,stats_csv_d.errors.in);
-			}
+                    /* output Bytes/s */
+                    fprintf(tmp_out_file,"%.2Lf%c%.2Lf%c%.2Lf%c",stats_csv_d.bytes.out,csv_char,stats_csv_d.bytes.in,csv_char,stats_csv_d.bytes.total,csv_char);
+                    /* show packets/s and errors/s */
+                    fprintf(tmp_out_file,"%.2Lf%c%.2Lf%c%.2Lf",stats_csv_d.packets.out,csv_char,stats_csv_d.packets.in,csv_char,stats_csv_d.packets.total);
+                    fprintf(tmp_out_file,"%c%.2Lf%c%.2Lf\n",csv_char,stats_csv_d.errors.out,csv_char,stats_csv_d.errors.in);
+                }
+#endif
 			fflush(tmp_out_file);
             break;
 #endif			

@@ -28,3 +28,8 @@ src/retrieve.o
 stamp-h1
 src/libstatgrab.o
 .idea
+test-suite.log
+tests/*.log
+tests/*.trs
+src/getifaddrs.o
+test-driver

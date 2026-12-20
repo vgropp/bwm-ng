@@ -34,6 +34,7 @@ void get_iface_stats_devstat (char verbose) {
 	int n_selected, n_selections;
    long sel_gen;
    struct devstat *dev_ptr;
+   char device_fullname[DEVSTAT_NAME_LEN+12]; /* name and unit number */
 
    t_iface_speed_stats stats; /* local struct, used to calc total values */
    t_iface_speed_stats tmp_if_stats;
@@ -66,15 +67,13 @@ void get_iface_stats_devstat (char verbose) {
 #endif
 		tmp_if_stats.errors.in = tmp_if_stats.errors.out = 0;
 
-		size_t needed = snprintf(NULL, 0, "%s%d", dev_ptr->device_name,dev_ptr->unit_number);
-		char  *device_fullname = malloc(needed);
-		sprintf(device_fullname,"%s%d", dev_ptr->device_name,dev_ptr->unit_number);
+		snprintf(device_fullname,sizeof(device_fullname),"%s%d", dev_ptr->device_name,dev_ptr->unit_number);
 
 		hidden_if = process_if_data (hidden_if, tmp_if_stats, &stats, device_fullname, current_if_num, verbose,(tmp_if_stats.bytes.in != 0 || tmp_if_stats.bytes.out != 0));
-		free(device_fullname);
-		
 	}
 	finish_iface_stats (verbose, stats, hidden_if,current_if_num);
+	free(dev_sel);
+	free(dev_stats.dinfo->mem_ptr);
 	free(dev_stats.dinfo);
 	return;
 }

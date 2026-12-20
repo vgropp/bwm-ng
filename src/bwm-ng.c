@@ -23,8 +23,9 @@
 #include "bwm-ng.h"
 
 /* handle interrupt signal */
-void sigint(int sig) FUNCATTR_NORETURN;
+void sigint(int sig);
 static inline void init(void);
+static inline void wait_delay(void);
 
 /* clear stuff and exit */
 #ifdef __STDC__
@@ -33,10 +34,6 @@ void deinit(int code, const char *error_msg, ...) {
 void deinit(int code, ...) {
 #endif
     va_list    ap;
-#if EXTENDED_STATS
-    int local_if_count;
-    struct double_list *list_p;
-#endif    
 #ifdef HAVE_CURSES	
 	if (mywin!=NULL && (output_method==CURSES_OUT || output_method==CURSES2_OUT)) {
 		/* first close curses, so we dont leave mess behind */
@@ -53,21 +50,7 @@ void deinit(int code, ...) {
 	}
 #endif	
 	/* we should clean if_state, the data array */
-	if (if_stats!=NULL) {
-#if EXTENDED_STATS        
-        /* clean avg list for each iface */
-        for (local_if_count=0;local_if_count<if_count;local_if_count++) {
-            /* free the name */
-            free(if_stats[local_if_count].if_name);
-            while (if_stats[local_if_count].avg.first!=NULL) {
-                list_p=if_stats[local_if_count].avg.first;
-                if_stats[local_if_count].avg.first=if_stats[local_if_count].avg.first->next;
-                free(list_p);
-            }
-        }
-#endif
-        free(if_stats);
-    }
+	free_iface_stats();
 	/* free the opt iface_list, ifaces to show or hide */
 	if (iface_list!=NULL) free(iface_list);
 #if CSV || HTML
@@ -90,10 +73,22 @@ void deinit(int code, ...) {
 }
 
 
-/* sigint handler */
+/* sigint handler, only leave a note for the main loop, nothing else is safe here */
 void sigint(int sig) {
-	/* we got a sigint, call deinit and exit */
-	deinit(0, NULL);
+	quit_pending=1;
+	/* a second signal kills us the hard way, in case we hang somewhere */
+	signal(sig,SIG_DFL);
+}
+
+/* wait delay ms, returns early on signals */
+static inline void wait_delay(void) {
+#if defined(HAVE_USLEEP) && !defined(WIN32)
+	/* there are systems where 1million usecs is max for usleep */
+	if (sleep(delay/1000)==0)
+		usleep((delay%1000)*1000);
+#else
+	Sleep(delay);
+#endif
 }
 
 static inline void init(void) {
@@ -214,17 +209,7 @@ int main (int argc, char *argv[]) {
     /* get stats without verbose if cvs */
 	if (output_method==CSV_OUT && output_count>-1) {
 		get_iface_stats(0);
-#ifdef HAVE_USLEEP
-		if (usleep(delay*1000) != 0) {
-			if (errno == EINVAL) {
-				errno = 0;
-				/* there seems to be systems where 1million usecs is max */
-				usleep(999999);
-			}
-		}
-#else
-		Sleep(delay);
-#endif
+		wait_delay();
 	}
 #endif
 #ifdef HAVE_FORK
@@ -235,7 +220,7 @@ int main (int argc, char *argv[]) {
 			deinit(1,"could not fork into background: %s\n",strerror(errno));
 		}
 		if (nbyt != 0) { /* nbyt is the new child pid here */
-			deinit(1,"forking into background\n");
+			deinit(0,"forking into background\n");
 		}
 		setsid();
 	}
@@ -243,7 +228,13 @@ int main (int argc, char *argv[]) {
 	if (output_count==0) output_count=-1;
 	if (output_method==PLAIN_OUT && output_count==1) output_method=PLAIN_OUT_ONCE;
 	if (output_method==PLAIN_OUT) printf("\033[2J"); /* clear screen for plain out */
-    while (1) { /* do the main loop */
+    while (!quit_pending) { /* do the main loop */
+#ifdef HAVE_CURSES
+        if (resize_pending) {
+            resize_pending=0;
+            resize_curses();
+        }
+#endif
 #ifdef HTML
         /* open the output file */
         if (output_method==HTML_OUT && out_file_path) {
@@ -288,14 +279,7 @@ int main (int argc, char *argv[]) {
 		} else 
 #endif			
         /* or just wait delay ms */
-#ifdef HAVE_USLEEP
-			if (usleep(delay*1000)==EINVAL) {
-				usleep(999999);
-				delay=999;
-			}
-#else
-		Sleep(delay);
-#endif
+			wait_delay();
         
         /* quit if we should only output once */
 		if (output_method==PLAIN_OUT_ONCE 
@@ -304,6 +288,7 @@ int main (int argc, char *argv[]) {
 #endif
 				) break; /* dont loop when we have plain output */
     }
+	if (quit_pending) deinit(0,NULL);
 #ifdef HTML	
 	/* do we need to output for html? */
 	if (output_method==HTML_OUT && !daemonize) {

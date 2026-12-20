@@ -48,10 +48,7 @@ void get_iface_stats_getifaddrs (char verbose) {
 			net_ptr=net_ptr->ifa_next;
 			continue;
 		}
-		if (net_ptr->ifa_name!=NULL)
-			name=strdup(net_ptr->ifa_name);
-		else 
-			name=strdup("");
+		name=net_ptr->ifa_name!=NULL ? net_ptr->ifa_name : "";
         if (net_ptr->ifa_data!=NULL) {
 		      net_data=(struct if_data *)net_ptr->ifa_data;
             tmp_if_stats.bytes.in=net_data->ifi_ibytes;
@@ -67,7 +64,6 @@ void get_iface_stats_getifaddrs (char verbose) {
         /* init new interfaces and add fetched data to old or new one */
         hidden_if = process_if_data (hidden_if, tmp_if_stats, &stats, name, current_if_num, verbose, (show_all_if || (net_ptr->ifa_flags & IFF_UP)));
         net_ptr=net_ptr->ifa_next;
-		free(name);
 		current_if_num++;
     } /* fgets done (while) */
     /* add to total stats and output current stats if verbose */

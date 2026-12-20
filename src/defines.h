@@ -218,6 +218,13 @@
 
 #define net_input_method(_n) (_n & NET_INPUT)
 
+/* inputs which have 32bit counters even on 64bit systems */
+#ifdef __APPLE__
+#define COUNTER32_INPUT (KSTAT_IN | WIN32_IN | GETIFADDRS_IN | SYSCTL_IN)
+#else
+#define COUNTER32_INPUT (KSTAT_IN | WIN32_IN)
+#endif
+
 /* used for this nice spinning wheel */
 #define IDLE_CHARS "-\\|/"
 
@@ -270,9 +277,15 @@
 #endif
 
 #ifdef CSV
-#define CSV_SHORT_OPT "C:F:"
+#define CSV_SHORT_OPT "C:"
 #else 
 #define CSV_SHORT_OPT
+#endif
+
+#if CSV || HTML
+#define OUTFILE_SHORT_OPT "F:"
+#else
+#define OUTFILE_SHORT_OPT
 #endif
 
 #if EXTENDED_STATS
@@ -281,7 +294,7 @@
 #define EXTENDED_STATS_SHORT_OPT
 #endif
 
-#define SHORT_OPTIONS ":ht:d:Va:u:I:i:o:c:D:S:N" EXTENDED_STATS_SHORT_OPT PROC_SHORT_OPT HTML_SHORT_OPT NETSTAT_SHORT_OPT CSV_SHORT_OPT
+#define SHORT_OPTIONS ":ht:d:Va:u:I:i:o:c:D:S:N" EXTENDED_STATS_SHORT_OPT PROC_SHORT_OPT HTML_SHORT_OPT NETSTAT_SHORT_OPT CSV_SHORT_OPT OUTFILE_SHORT_OPT
 
 #define BYTES_OUT 1
 #define BITS_OUT 2

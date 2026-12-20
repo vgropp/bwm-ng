@@ -108,6 +108,7 @@ void get_iface_stats_sysctldisk (char verbose) {
 	char *name_str = NULL;
 	char **name_arr = NULL;
 	char *ptr = NULL;
+	char *next = NULL;
 #endif
 #if defined(HAVE_STRUCT_DISKSTATS)	
 #define DISK_STRUCT struct diskstats	
@@ -117,7 +118,7 @@ void get_iface_stats_sysctldisk (char verbose) {
 	DISK_STRUCT *dstats = NULL;
 	int num,i;
 	char *name=NULL;
-	char free_name=0;
+	char unknown_name[20];
 
 	int hidden_if=0,current_if_num=0;
 	t_iface_speed_stats tmp_if_stats;
@@ -130,6 +131,7 @@ void get_iface_stats_sysctldisk (char verbose) {
 /* get name list on systems without dk_name */
 #if defined(HW_DISKCOUNT) && !defined(HAVE_STRUCT_DISKSTATS_DS_NAME) && defined(HAVE_STRUCT_DISKSTATS)
 	mib[1]=HW_DISKCOUNT;
+	size=sizeof(diskcount);
 	if (sysctl(mib, 2, &diskcount, &size, NULL, 0) < 0) 
 		deinit(1, "sysctl failed: %s\n",strerror(errno));
 
@@ -223,15 +225,12 @@ void get_iface_stats_sysctldisk (char verbose) {
 		tmp_if_stats.errors.in = tmp_if_stats.errors.out = 0;
 
 		if (!name || name[0]==0) {
-			name=malloc(11);
-      	snprintf((char *)name,10,"unknown%i",current_if_num);
-         name[10]=0;
-			free_name=1;
+			snprintf(unknown_name,sizeof(unknown_name),"unknown%i",current_if_num);
+			name=unknown_name;
 		}
 
 		hidden_if = process_if_data (hidden_if, tmp_if_stats, &stats, name, current_if_num, verbose, (tmp_if_stats.bytes.in != 0 || tmp_if_stats.bytes.out != 0));
 
-		if (free_name) free(name);
 		current_if_num++;
 	}
 	/* add to total stats and output current stats if verbose */

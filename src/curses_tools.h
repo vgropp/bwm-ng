@@ -44,6 +44,7 @@
 void handle_gui_input(char c);
 int init_curses(void);
 void sigwinch(int sig);
+void resize_curses(void);
 #endif
 
 

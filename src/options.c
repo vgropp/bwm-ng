@@ -219,7 +219,7 @@ char *token, *value;
         if (value) avg_length=atoi(value)*1000;
 #endif        
     } else if( strcasecmp( token, "ALLIF" ) == 0 ) {
-        if (value) show_all_if=value[0];
+        if (value) show_all_if=atoi(value);
     } else if( strcasecmp( token, "INTERFACES" ) == 0 ) {
         if (value) iface_list=(char *)strdup(value);
     } else if( strcasecmp( token, "OUTPUT" ) == 0 ) {
@@ -306,7 +306,10 @@ void get_cmdln_options(int argc, char *argv[]) {
         {"output",1,0,'o'},
 #ifdef CSV
         {"csvchar",1,0,'C'},
-        {"csvfile",1,0,'F'},
+#endif
+#if CSV || HTML
+        {"outfile",1,0,'F'},
+        {"csvfile",1,0,'F'}, /* old name of outfile */
 #endif
         {"count",1,0,'c'},
 #ifdef HAVE_FORK		
@@ -457,6 +460,7 @@ void get_cmdln_options(int argc, char *argv[]) {
                 break;
 				case 'N':
 					 ansi_output=!ansi_output;
+					 break;
             case 'a':
                 if (optarg) show_all_if=atoi(optarg);
                 break;

@@ -65,6 +65,7 @@ if "$BWM" -h | grep -q CONFIGFILE; then
 fi
 
 change total lan 5000000100 wan 5000000050 -- -a 2
+change busy lan 5000000100 wan 5000000500 -- -a 2 -s total
 change reset lan 100 wan 5000000050 -- -a 2
 change gone wan 5000000050 -- -a 2
 change hidden lan 5000000100 wan 5000000050 -- -a 0 -I lan -S 0
@@ -94,6 +95,11 @@ check "total without hidden" 100 "$(delta hidden total)"
 check "total with hidden" 150 "$(delta sumhidden total)"
 # column 11 is packets_in since last output
 [ -z "$disk" ] || check "disk reads" 10 "$(grep ';sda;' "$TMP/disk.out" | tail -n 1 | cut -d';' -f11)"
+
+check "sort by list" "wan lan total " "$("$BWM" -f "$TMP/total" -o csv -c 1 -t 10 -a 0 -I wan,lan -s list "$TMP/empty" | names)"
+netdev "$TMP/net" eth10 1 eth2 1 br0 1
+check "sort by name" "br0 eth2 eth10 total " "$("$BWM" -f "$TMP/net" -o csv -c 1 -t 10 -a 2 -s name "$TMP/empty" | names)"
+check "sort by total" "wan lan total " "$(tail -n 3 "$TMP/busy.out" | names)"
 
 netdev "$TMP/net" lan 1000
 "$BWM" -f "$TMP/net" -o csv -c 1 -t 10 -F "$TMP/outfile" "$TMP/empty"

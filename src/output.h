@@ -32,5 +32,6 @@
 
 int print_header(int option);
 void print_values(unsigned int y,unsigned int x,const char *if_name,t_iface_speed_stats stats,float multiplier,t_iface_stats full_stats);
+double get_value(char mode,t_iface_speed_stats stats,t_iface_stats full_stats,float multiplier);
 
 #endif

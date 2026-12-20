@@ -55,6 +55,13 @@ void handle_gui_input(char c) {
             /* get stats so all values are uptodate */
             get_iface_stats(0);
             break;
+        case 'o':
+        case 'O':
+            /* cycle through the sort modes, without a list there is no order to use */
+            do {
+                if (++sort_mode>SORT_MAX) sort_mode=SORT_NONE;
+            } while (sort_mode==SORT_LIST && (iface_list==NULL || iface_list[0]=='%'));
+            break;
         case 'n':
         case 'N':
 			do {

@@ -55,6 +55,8 @@ inline void cmdln_printhelp() {
     print_help_line("-I <list>","-I, --interfaces <list>","show only interfaces in <list> (comma separated), or");
     print_help_line("","","if list is prefaced with % show all but interfaces");
     print_help_line("","","in list");
+    print_help_line("-s <mode>","-s, --sort <mode>","order of interfaces. one of none, list (as given with");
+    print_help_line("","","--interfaces), name, rx, tx, total");
     print_help_line("-S","-S, --sumhidden [value]","count hidden interfaces for total");
 #if EXTENDED_STATS    
     print_help_line("-A","-A, --avglength <sec>","sets the span of average stats (Default 30s)");
@@ -130,6 +132,7 @@ void print_online_help() {
       mvwprintw(helpwin,11,2,"'t'  cycle: current rate, max, sum since start, average for last 30s");
 #endif    
     };
+    mvwprintw(helpwin,13,2,"'o'  cycle: order by none, list, name, rx, tx, total");
     mvwprintw(helpwin,14,2," press any key to continue... ");
     wrefresh(helpwin);
     /* wake up now and then to notice signals */

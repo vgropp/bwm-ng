@@ -294,7 +294,7 @@
 #define EXTENDED_STATS_SHORT_OPT
 #endif
 
-#define SHORT_OPTIONS ":ht:d:Va:u:I:i:o:c:D:S:N" EXTENDED_STATS_SHORT_OPT PROC_SHORT_OPT HTML_SHORT_OPT NETSTAT_SHORT_OPT CSV_SHORT_OPT OUTFILE_SHORT_OPT
+#define SHORT_OPTIONS ":ht:d:Va:u:I:i:o:c:D:S:s:N" EXTENDED_STATS_SHORT_OPT PROC_SHORT_OPT HTML_SHORT_OPT NETSTAT_SHORT_OPT CSV_SHORT_OPT OUTFILE_SHORT_OPT
 
 #define BYTES_OUT 1
 #define BITS_OUT 2
@@ -310,6 +310,15 @@
 #else
 #define TYPE_OUT_MAX 1
 #endif
+
+/* order of the interfaces */
+#define SORT_NONE 0
+#define SORT_LIST 1
+#define SORT_NAME 2
+#define SORT_RX 3
+#define SORT_TX 4
+#define SORT_TOTAL 5
+#define SORT_MAX 5
 
 /* default length of avg in 1/1000sec */
 #define AVG_LENGTH 30000

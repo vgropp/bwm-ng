@@ -8,6 +8,7 @@ unreleased Volker Gropp <bwmng(at)gropp.org>
 	* fix buffer overflow in devstat input and some leaks
 	* add --outfile as documented, --csvfile still works
 	* --daemon returns 0 on success
+	* add --sort and key 'o' to sort the interfaces (issue #11)
 	* fix build with --disable-extendedstats and --disable-configfile
 	* dont do the cleanup inside of signal handlers
 	* fix scale and average in curses2 output

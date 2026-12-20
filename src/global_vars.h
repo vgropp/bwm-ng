@@ -70,6 +70,7 @@ EXTERN char *out_file_path;
 EXTERN int output_count;
 EXTERN char daemonize;
 EXTERN char sumhidden;
+EXTERN int sort_mode;
 EXTERN char ansi_output;
 
 EXTERN int input_method;

@@ -55,6 +55,9 @@ EXTERN unsigned short cols;
 EXTERN unsigned short rows;
 EXTERN unsigned int max_rt;
 EXTERN unsigned int scale;
+/* fixed scale in KB/s, not used if max is 0 */
+EXTERN unsigned int min_bandwidth;
+EXTERN unsigned int max_bandwidth;
 EXTERN unsigned int show_only_if;
 #else
 EXTERN int output_method;

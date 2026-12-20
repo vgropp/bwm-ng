@@ -81,6 +81,10 @@ inline void cmdln_printhelp() {
     printf("\nOutput:\n");
     print_help_line("-o <method>","-o, --output <method>","output method, one of: ");
 	 print_help_line("","",OUTPUT_METHODS);
+#if defined(HAVE_CURSES) && defined(LONG_OPTIONS)
+    print_help_line("","    --max-bandwidth <KB/s>","fixed scale for curses2 up to this value");
+    print_help_line("","    --min-bandwidth <KB/s>","where the fixed scale starts (Default 0)");
+#endif
     print_help_line("-u","-u, --unit <value>","unit to show. one of bytes, bits, packets, errors");
 #if EXTENDED_STATS    
     print_help_line("-T","-T, --type <value>","type of stats. one of rate, max, sum, avg");

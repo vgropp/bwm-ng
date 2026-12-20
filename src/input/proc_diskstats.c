@@ -39,7 +39,7 @@ int get_short_devfs_name(char *devicename) {
 		while ((ptr=strchr(ptr,'/'))) {
 			ptr++;
 			strncat(short_devicename,&ptr[0],1);
-			while (tolower(ptr[0])>='a' && tolower(ptr[0])<='z') ptr++;
+			while (tolower((unsigned char)ptr[0])>='a' && tolower((unsigned char)ptr[0])<='z') ptr++;
 			while (ptr[0]>='0' && ptr[0]<='9') {
 				strncat(short_devicename,&ptr[0],1);
 				ptr++;
@@ -55,7 +55,7 @@ int get_short_devfs_name(char *devicename) {
 /* do the actual work, get and print stats if verbose */
 void get_disk_stats_proc (char verbose) {
    FILE *f=NULL,*f_s=NULL;
-   char *buffer=NULL,*name=NULL,*ptr;
+   char buffer[MAX_LINE_BUFFER],name[MAX_LINE_BUFFER],*ptr;
 	ullong tmp_long;
 	int n,major,minor,maj_s,min_s;
 	static char diskstats_works = 1;
@@ -70,19 +70,9 @@ void get_disk_stats_proc (char verbose) {
 	if (diskstats_works && !(f=fopen(PROC_DISKSTATS_FILE,"r"))) {
 		diskstats_works = 0;
 	}
-	buffer=(char *)malloc(MAX_LINE_BUFFER);
-   name=(char *)malloc(MAX_LINE_BUFFER);
-   if (!name || !buffer) {
-      if (name) free(name);
-      if (buffer) free(buffer);
-		if (f) fclose(f);
-      deinit(1,"mem alloc failed: %s\n",strerror(errno));
-   }
 
 	if (!diskstats_works) {
 		if (!(f=fopen(PROC_PARTITIONS_FILE,"r"))) {
-			free(name);
-			free(buffer);
 			deinit(1, "open of %s and %s failed: %s\n",PROC_DISKSTATS_FILE,PROC_PARTITIONS_FILE,strerror(errno));
 		} else {
 			/* skip first two lines in /proc/partitions */
@@ -98,11 +88,13 @@ void get_disk_stats_proc (char verbose) {
 	}
 
    while ( (fgets(buffer,MAX_LINE_BUFFER,f) != NULL) ) {
+		/* reinit it, the line might be incomplete */
+		memset(&tmp_if_stats,0,(size_t)sizeof(t_iface_speed_stats));
       n = sscanf(buffer,
 				(diskstats_works ? "%i %i %s %llu%llu%llu%llu%llu%llu%llu%*i" : "%i %i %*i %s %llu%llu%llu%llu%llu%llu%llu%*i"),
 				&major,&minor,name,&tmp_if_stats.packets.in,&tmp_if_stats.errors.in,&tmp_if_stats.bytes.in,&tmp_long,&tmp_if_stats.packets.out,&tmp_if_stats.errors.out,&tmp_if_stats.bytes.out);
 		/* skip loop devices, we dont see stats anyway */
-		if (major == 7) continue;
+		if (n > 0 && major == 7) continue;
 		if (n == 7) {
 			/* its a partition with shorter stats, move all to correct fields */
 			tmp_if_stats.packets.out=tmp_if_stats.bytes.in;
@@ -119,26 +111,23 @@ void get_disk_stats_proc (char verbose) {
 					if (proc_stat[0] == 0) { 
 						/* build /proc/stat path */
 						strcpy(proc_stat,PROC_PARTITIONS_FILE);
-						if ((ptr=strrchr(proc_stat,'/'))) {
+						if ((ptr=strrchr(proc_stat,'/')) && (size_t)(ptr-proc_stat)+sizeof("/stat")<=sizeof(proc_stat)) {
 							ptr++;
 							strcpy(ptr,"stat");
 						} else {
-							free(name);
-							free(buffer);
 							deinit(1, "strange /proc/partitions name, couldnt build /proc/stats name\n");
 						}
 					}
 					if (!(f_s=fopen(proc_stat,"r"))) {
-	               free(name);
-                  free(buffer);
                   deinit(1, "couldnt open %s: %s\n",proc_stat,strerror(errno));
                }
 					while ( (fgets(buffer,MAX_LINE_BUFFER,f_s) != NULL)) {
 						if (!strncmp("disk_io:",buffer,8)) {
-							ptr=buffer+9;
+							ptr=buffer+8;
+							if (ptr[0]==' ') ptr++;
 							while (ptr[0]!=0) {
 								n = sscanf(ptr,"(%i,%i): (%*i,%llu,%llu,%llu,%llu)",&maj_s,&min_s,&tmp_if_stats.packets.in,&tmp_if_stats.bytes.in,&tmp_if_stats.packets.out,&tmp_if_stats.bytes.out);
-								if (maj_s==major && min_s==minor) {
+								if (n==6 && maj_s==major && min_s==minor) {
 									/* we found the correct device */
 									fclose(f_s);
 									f_s=NULL;
@@ -159,9 +148,7 @@ void get_disk_stats_proc (char verbose) {
 					}
 				} else {
 					/* neither new nor old /proc/partitions nor /proc/diskstats */
-					free(name);
 					deinit(1, "wrong format of procfile. %i: %s\n",n,buffer);
-					free(buffer);
 				}
 			}
 		}
@@ -176,9 +163,6 @@ void get_disk_stats_proc (char verbose) {
    } /* fgets done (while) */
    /* add to total stats and output current stats if verbose */
    finish_iface_stats (verbose, stats, hidden_if,current_if_num);
-    /* clean buffers */
-   free(buffer);
-   free(name);
    /* close input stream */
    fclose(f);
    return;

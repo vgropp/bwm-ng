@@ -538,6 +538,42 @@ static void print_json(const char *if_name,t_iface_speed_stats stats,float multi
 }
 #endif
 
+/* names are not under our control, dont let them send control codes to the terminal */
+static const char *printable_name(const char *name) {
+    static char str[256];
+    size_t i;
+    for (i=0;i<sizeof(str)-1 && name[i]!='\0';i++)
+        str[i]=((unsigned char)name[i]<0x20 || name[i]==0x7f) ? '?' : name[i];
+    str[i]='\0';
+    return str;
+}
+
+#ifdef HTML
+/* print a string right aligned like %15s, but escape everything special for html */
+static void print_html_string(FILE *f,const char *str) {
+    int len=strlen(str);
+    if (len<15) fprintf(f,"%*s",15-len,"");
+    for (;*str;str++) {
+        switch (*str) {
+            case '&': fputs("&amp;",f); break;
+            case '<': fputs("&lt;",f); break;
+            case '>': fputs("&gt;",f); break;
+            case '"': fputs("&quot;",f); break;
+            default: fputc(*str,f);
+        }
+    }
+}
+#endif
+
+#ifdef HAVE_CURSES
+/* bytes to KB for the bars of curses2, limited to what fits into an int */
+static unsigned int bytes2kb(double value) {
+    value/=1024;
+    if (!(value>0)) return 0;
+    return value<INT_MAX ? (unsigned int)value : INT_MAX;
+}
+#endif
+
 /* do the actual output */
 void print_values(unsigned int y,unsigned int x,const char *if_name,t_iface_speed_stats stats,float multiplier,t_iface_stats full_stats) {
    char buffer[50];
@@ -555,6 +591,11 @@ void print_values(unsigned int y,unsigned int x,const char *if_name,t_iface_spee
 	unsigned int i=0, j=0;
 	char adjust=0;
 #endif
+#ifdef JSON
+    /* json has its own escaping */
+    if (output_method!=JSON_OUT)
+#endif
+    if_name=printable_name(if_name);
     switch (output_method) {
 #ifdef HAVE_CURSES		
         case CURSES_OUT:
@@ -593,21 +634,21 @@ void print_values(unsigned int y,unsigned int x,const char *if_name,t_iface_spee
 	      mvwprintw(stdscr,39,2," +-----> interface: %s        ",if_name); /* output the name */
 	      switch (output_type) {
 	      case RATE_OUT:
-		i=(int)(stats.bytes.in*multiplier/1024); /* incoming */
-		j=(int)(stats.bytes.out*multiplier/1024); /* outgoing */
+		i=bytes2kb((double)stats.bytes.in*multiplier); /* incoming */
+		j=bytes2kb((double)stats.bytes.out*multiplier); /* outgoing */
 		break;
 #ifdef EXTENDED_STATS
 	      case MAX_OUT:
-		i=(int)(full_stats.max.bytes.in/1024);
-		j=(int)(full_stats.max.bytes.out/1024);
+		i=bytes2kb(full_stats.max.bytes.in);
+		j=bytes2kb(full_stats.max.bytes.out);
 		break;
 	      case SUM_OUT:
-		i=(int)(full_stats.sum.bytes.in/1024);
-		j=(int)(full_stats.sum.bytes.out/1024);
+		i=bytes2kb(full_stats.sum.bytes.in);
+		j=bytes2kb(full_stats.sum.bytes.out);
 		break;
 	      case AVG_OUT:
-		i=(int)(full_stats.avg.item_sum.bytes.in/full_stats.avg.items/1024);
-		j=(int)(full_stats.avg.item_sum.bytes.out/full_stats.avg.items/1024);
+		i=bytes2kb(full_stats.avg.item_sum.bytes.in/full_stats.avg.items);
+		j=bytes2kb(full_stats.avg.item_sum.bytes.out/full_stats.avg.items);
 		break;
 #endif
 	      };
@@ -653,7 +694,9 @@ void print_values(unsigned int y,unsigned int x,const char *if_name,t_iface_spee
 #ifdef HTML			
 		case HTML_OUT:
             tmp_out_file=out_file==NULL ? stdout : out_file;
-			fprintf(tmp_out_file,"<tr><td class=\"bwm-ng-name\">%15s:</td><td class=\"bwm-ng-in\"><span class=\"bwm-ng-%s\">",if_name,
+			fprintf(tmp_out_file,"<tr><td class=\"bwm-ng-name\">");
+            print_html_string(tmp_out_file,if_name);
+            fprintf(tmp_out_file,":</td><td class=\"bwm-ng-in\"><span class=\"bwm-ng-%s\">",
                     (stats.errors.in && output_unit!=ERRORS_OUT) ? "error" : "dummy");
             fprintf(tmp_out_file,"%s</span> </td><td class=\"bwm-ng-out\"><span class=\"bwm-ng-%s\">",
                     values2str(0,stats,full_stats,multiplier,buffer,49),

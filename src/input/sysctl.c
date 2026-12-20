@@ -138,14 +138,15 @@ void get_iface_stats_sysctldisk (char verbose) {
 	mib[1]=HW_DISKNAMES;
 	if (sysctl(mib, 2, NULL, &size, NULL, 0) < 0)
 		deinit(1, "sysctl failed: %s\n",strerror(errno));
-	if (!(name_str=(char *)malloc(size)))
+	if (!(name_str=(char *)malloc(size+1)))
 		deinit(1, "malloc failed for name_str: %s\n",strerror(errno));
 	if (sysctl(mib, 2, name_str, &size, NULL, 0) < 0) {
 		free(name_str);
 		deinit(1, "malloc failed for name_str: %s\n",strerror(errno));
 	}
+	name_str[size]='\0';
 	/* assume comma seperated list as on OpenBSD */
-	if (!(name_arr = (char **)malloc(diskcount * sizeof(char *)))) {
+	if (!(name_arr = (char **)calloc(diskcount+1, sizeof(char *)))) {
 		free(name_str);
 		deinit(1, "malloc failed for name_arr: %s\n",strerror(errno));
 	}
@@ -176,7 +177,6 @@ void get_iface_stats_sysctldisk (char verbose) {
 		deinit(1, "sysctl failed: %s\n",strerror(errno));
 	}
 	
-	num = size / sizeof(DISK_STRUCT);
 	if (!(dstats = (DISK_STRUCT *)malloc(size))) {
 #if HW_DISKCOUNT && !defined(HAVE_STRUCT_DISKSTATS_DS_NAME) && defined(HAVE_STRUCT_DISKSTATS)
       free(name_str);
@@ -193,6 +193,8 @@ void get_iface_stats_sysctldisk (char verbose) {
 #endif
       deinit(1, "sysctl failed: %s\n",strerror(errno));
 	}
+	/* there might be less disks than before */
+	num = size / sizeof(DISK_STRUCT);
 	for (i = 0; i < num; i++) {
 
 #ifdef HAVE_STRUCT_DISKSTATS
@@ -206,7 +208,7 @@ void get_iface_stats_sysctldisk (char verbose) {
 		tmp_if_stats.packets.in = tmp_if_stats.packets.out = (ullong)(dstats[i].ds_xfer / 2);
 #endif
 #if !defined(HAVE_STRUCT_DISKSTATS_DS_NAME)		
-		name = name_arr[i];
+		name = i<diskcount ? name_arr[i] : NULL;
 #else
 		name = dstats[i].ds_name;
 #endif		

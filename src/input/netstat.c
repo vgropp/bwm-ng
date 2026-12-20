@@ -50,15 +50,15 @@ long count_tokens(char *in_str) {
 /* do the actual work, get and print stats if verbose */
 void get_iface_stats_netstat (char verbose) {
     int current_if_num=0,hidden_if=0;
-	char *buffer=NULL,*name=NULL;
+	char buffer[MAX_LINE_BUFFER],name[MAX_LINE_BUFFER];
 #if NETSTAT_NETBSD
-    char *str_buf=NULL;
+    char str_buf[MAX_LINE_BUFFER];
     char *test_buf;
-    char *buffer2=NULL;
+    char buffer2[MAX_LINE_BUFFER];
     FILE *f2=NULL;
 #endif
 #if NETSTAT_BSD	|| NETSTAT_BSD_BYTES || NETSTAT_SOLARIS || NETSTAT_NETBSD
-    char *last_name=NULL;
+    char last_name[MAX_LINE_BUFFER];
 #endif	
 	FILE *f=NULL;
 
@@ -90,25 +90,21 @@ void get_iface_stats_netstat (char verbose) {
 #if NETSTAT_NETBSD
     if (!(f2=popen( NETSTAT_PATH " -i","r")))
         deinit(1, "no input stream found: %s\n",strerror(errno));
-    buffer2=(char *)malloc(MAX_LINE_BUFFER);
     if ((fgets(buffer2,MAX_LINE_BUFFER,f2) == NULL )) deinit(1, "read of netstat failed: %s\n",strerror(errno));
-    str_buf=(char *)malloc(MAX_LINE_BUFFER);
 #endif
-    buffer=(char *)malloc(MAX_LINE_BUFFER);
 #if NETSTAT_LINUX || NETSTAT_LINUX_NEW
     /* we skip first 2 lines if not bsd at any mode */
     if ((fgets(buffer,MAX_LINE_BUFFER,f) == NULL ) || (fgets(buffer,MAX_LINE_BUFFER,f) == NULL )) 
 		deinit(1, "read of netstat failed: %s\n",strerror(errno));
 #endif
 #if NETSTAT_BSD || NETSTAT_BSD_BYTES || NETSTAT_SOLARIS || NETSTAT_NETBSD
-    last_name=(char *)malloc(MAX_LINE_BUFFER);
     last_name[0]='\0'; /* init */
 	if ((fgets(buffer,MAX_LINE_BUFFER,f) == NULL )) deinit(1, "read of netstat failed: %s\n",strerror(errno));
 #endif
-    name=(char *)malloc(MAX_LINE_BUFFER);
     /* loop and read each line */
     while ( (fgets(buffer,MAX_LINE_BUFFER,f) != NULL && buffer[0]!='\n') ) {
         memset(&tmp_if_stats,0,(size_t)sizeof(t_iface_speed_stats)); /* reinit it to zero */
+        name[0]='\0';
 #ifdef NETSTAT_LINUX		
         sscanf(buffer,"%s%*i%*i%llu%llu%*i%*i%llu%llu",name,&tmp_if_stats.packets.in,&tmp_if_stats.errors.in,&tmp_if_stats.packets.out,&tmp_if_stats.errors.out);
 #endif
@@ -137,6 +133,7 @@ void get_iface_stats_netstat (char verbose) {
             sscanf(buffer,"%s%s%s%llu%llu",name,str_buf,str_buf,&tmp_if_stats.bytes.in,&tmp_if_stats.bytes.out);
         }
 #endif
+        if (name[0]=='\0') continue; /* nothing usable in this line */
 #if NETSTAT_BSD || NETSTAT_BSD_BYTES || NETSTAT_SOLARIS || NETSTAT_NETBSD
         /* check if we have a new iface or if its only a second line of the same one */
         if (!strcmp(last_name,name)) continue; /* skip this line */
@@ -155,17 +152,9 @@ void get_iface_stats_netstat (char verbose) {
     } /* fgets done (while) */
     /* add to total stats and output current stats if verbose */
     finish_iface_stats (verbose, stats, hidden_if,current_if_num);
-    /* clean buffers */
-    free(buffer);
 #if NETSTAT_NETBSD
-    free(buffer2);
-    free(str_buf);
     pclose(f2);
 #endif
-#if NETSTAT_BSD || NETSTAT_NETBSD || NETSTAT_BSD_BYTES || NETSTAT_SOLARIS
-    free(last_name);
-#endif	
-    free(name);
     /* close input stream */
     pclose(f);
     return;

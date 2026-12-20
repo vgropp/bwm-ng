@@ -162,38 +162,32 @@ static inline void save_avg_values(struct inouttotal_double *values,struct inout
  * calculates the current value */
 void save_avg(struct t_avg *avg,struct iface_speed_stats calced_stats,float multiplier) {
     struct double_list *list_p;
-    if (avg->first==NULL) { /* first element */
-        avg->first=avg->last=(struct double_list *)malloc(sizeof(struct double_list));
-        /* init it to zero and NULL */
-        memset(avg->first,0,sizeof(struct double_list)); 
-        /* save data and add to cache */
-        save_avg_values(&avg->item_sum.bytes,&avg->first->data.bytes,calced_stats.bytes,multiplier);
-        save_avg_values(&avg->item_sum.errors,&avg->first->data.errors,calced_stats.errors,multiplier);
-        save_avg_values(&avg->item_sum.packets,&avg->first->data.packets,calced_stats.packets,multiplier);
-        avg->items=1;
-    } else { /* we already have a list */
-        avg->last->next=(struct double_list *)malloc(sizeof(struct double_list));
-        memset(avg->last->next,0,sizeof(struct double_list));
-        avg->last=avg->last->next;
-        /* save data and add to cache */
-        save_avg_values(&avg->item_sum.bytes,&avg->last->data.bytes,calced_stats.bytes,multiplier);
-        save_avg_values(&avg->item_sum.errors,&avg->last->data.errors,calced_stats.errors,multiplier);
-        save_avg_values(&avg->item_sum.packets,&avg->last->data.packets,calced_stats.packets,multiplier);
-        avg->items++;
-        /* remove only entries if at least two items added, 
-         * else we might leave an empty list 
-         * avg->first has to be != NULL at this point (if in 2nd line of this function) */
-		  while (avg->first->next!=NULL && avg->items > avg_length/delay) {
-            /* list is full, remove first entry */
-            list_p=avg->first;
-            avg->first=avg->first->next;
-            /* sub values from cache */
-            sub_avg_values(&avg->item_sum.bytes,list_p->data.bytes);
-            sub_avg_values(&avg->item_sum.errors,list_p->data.errors);
-            sub_avg_values(&avg->item_sum.packets,list_p->data.packets);
-            free(list_p);
-            avg->items--;
-        }
+    /* all zero and NULL */
+    struct double_list *item=(struct double_list *)calloc(1,sizeof(struct double_list));
+    if (!item) deinit(1,"mem alloc failed: %s\n",strerror(errno));
+    /* append it to the list */
+    if (avg->first==NULL)
+        avg->first=item;
+    else
+        avg->last->next=item;
+    avg->last=item;
+    /* save data and add to cache */
+    save_avg_values(&avg->item_sum.bytes,&item->data.bytes,calced_stats.bytes,multiplier);
+    save_avg_values(&avg->item_sum.errors,&item->data.errors,calced_stats.errors,multiplier);
+    save_avg_values(&avg->item_sum.packets,&item->data.packets,calced_stats.packets,multiplier);
+    avg->items++;
+    /* remove only entries if at least two items added,
+     * else we might leave an empty list */
+    while (avg->first->next!=NULL && avg->items > avg_length/delay) {
+        /* list is full, remove first entry */
+        list_p=avg->first;
+        avg->first=avg->first->next;
+        /* sub values from cache */
+        sub_avg_values(&avg->item_sum.bytes,list_p->data.bytes);
+        sub_avg_values(&avg->item_sum.errors,list_p->data.errors);
+        sub_avg_values(&avg->item_sum.packets,list_p->data.packets);
+        free(list_p);
+        avg->items--;
     }
 }
 
@@ -355,7 +349,10 @@ int process_if_data (int hidden_if, t_iface_speed_stats tmp_if_stats,t_iface_spe
 #endif    
 	int local_if_count;
     t_iface_speed_stats calced_stats;
+    t_iface_stats *new_if_stats;
     
+    /* use a dummy name if there is none */
+    if (name[0]=='\0') name="unknown";
     /* if_count starts at 1 for 1 interface, local_if_count starts at 0 */
     for (local_if_count=0;local_if_count<if_count;local_if_count++) {
         /* check if its the correct if */
@@ -363,15 +360,14 @@ int process_if_data (int hidden_if, t_iface_speed_stats tmp_if_stats,t_iface_spe
     }
     if (local_if_count==if_count) {
         /* iface not found, seems like there is a new one! */
-        if_count++;
         /* alloc and init */
-        if_stats=(t_iface_stats*)realloc(if_stats,sizeof(t_iface_stats)*if_count);
+        new_if_stats=(t_iface_stats*)realloc(if_stats,sizeof(t_iface_stats)*(if_count+1));
+        if (!new_if_stats) deinit(1,"mem alloc failed: %s\n",strerror(errno));
+        if_stats=new_if_stats;
+        if_count++;
         memset(&if_stats[local_if_count],0,(size_t)sizeof(t_iface_stats));
-        /* copy the iface name or add a dummy one */
-        if (name[0]!='\0')
-            if_stats[if_count-1].if_name=(char*)strdup(name);
-        else
-            if_stats[if_count-1].if_name=(char*)strdup("unknown");
+        if_stats[local_if_count].if_name=(char*)strdup(name);
+        if (!if_stats[local_if_count].if_name) deinit(1,"mem alloc failed: %s\n",strerror(errno));
         /* set it to current value, so there is no peak at first announce */
         if_stats[local_if_count].data=tmp_if_stats;
     }

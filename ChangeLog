@@ -19,6 +19,7 @@ unreleased Volker Gropp <bwmng(at)gropp.org>
 	* fix curses output if there are more interfaces than lines
 	* fix scale and average in curses2 output
 	* fix html table rows
+	* add --min-bandwidth and --max-bandwidth for a fixed scale in curses2 (issue #12)
 	* add make check
 
 2021-01-10 (0.6.3) Volker Gropp <bwmng(at)gropp.org>

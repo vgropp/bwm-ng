@@ -71,6 +71,11 @@ change gone wan 5000000050 -- -a 2
 change hidden lan 5000000100 wan 5000000050 -- -a 0 -I lan -S 0
 change sumhidden lan 5000000100 wan 5000000050 -- -a 0 -I lan -S 1
 
+if "$BWM" -h | grep -q max-bandwidth; then
+	"$BWM" -o csv -c 1 --min-bandwidth 100 --max-bandwidth 50 "$TMP/empty" > /dev/null
+	check "min-bandwidth above max-bandwidth" 1 $?
+fi
+
 # the disk files can only be set if there are long options
 disk=
 if "$BWM" -h | grep -q 'one of:.* disk' && "$BWM" --version > /dev/null; then

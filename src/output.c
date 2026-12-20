@@ -167,6 +167,33 @@ static inline const char *show_all_if2str(void) {
 
 
 
+#ifdef HAVE_CURSES
+/* print the scale of curses2 */
+static void print_scale(void) {
+	unsigned int row;
+	unsigned int top=max_bandwidth ? max_bandwidth : max_rt;
+	float step=max_bandwidth ? (float)(max_bandwidth-min_bandwidth)/32 : scale;
+	for (row=0;row<=31;row++) {
+		if (top>=1024)
+			mvwprintw(stdscr,row+3,34+cols-48,"%2.2fM|",(top-row*step)/1024);
+		else
+			mvwprintw(stdscr,row+3,34+cols-48,"%4.0fk|",top-row*step);
+	}
+}
+
+/* number of rows to fill, value is in KB/s */
+static unsigned int scale_rows(unsigned int value) {
+	if (max_bandwidth) {
+		if (value<=min_bandwidth) return 0;
+		if (value>=max_bandwidth) return 32;
+		return (unsigned int)(((ullong)(value-min_bandwidth)*32-1)/(max_bandwidth-min_bandwidth)+1);
+	}
+	if (value==0) return 0;
+	if (value<max_rt-31*scale) return 1;
+	return (value-(max_rt-31*scale))/scale+2;
+}
+#endif
+
 int print_header(int option) {
 #if HTML
     FILE *tmp_out_file;
@@ -236,14 +263,7 @@ int print_header(int option) {
 				mvwprintw(stdscr,40,2," +--------> type: %s",output_type2str());
 				mvwprintw(stdscr,41,2," `-----------> input: %s",input2str());
 				scale=max_rt/32;
-				/* print scale */
-				if (max_rt>=1024) {
-					for (row=0;row<=31;row++) 
-						mvwprintw(stdscr,row+3,34+cols-48,"%2.2fM|",(float)(max_rt-row*scale)/1024);
-				} else {
-					for (row=0;row<=31;row++) 
-						mvwprintw(stdscr,row+3,34+cols-48,"%4uk|",max_rt-row*scale);
-				}
+				print_scale();
 			};
 			/* go to next char for next run */
 			option++;
@@ -591,28 +611,28 @@ void print_values(unsigned int y,unsigned int x,const char *if_name,t_iface_spee
 		break;
 #endif
 	      };
-	      /* adjust scale */
-	      if (i>max_rt || j>max_rt) {
-		adjust=1;
-		if (i>j) max_rt=i; else max_rt=j;
-	      } else if (i<=max_rt-24*scale && j<=max_rt-24*scale) { adjust=1; max_rt=31*scale; };
-	      if (adjust) {
-		adjust=!adjust;
-		if (max_rt<32) max_rt=32;
-		/* print scale */
-		scale=max_rt/32;
-		if (max_rt>=1024) for (row=0;row<=31;row++) mvwprintw(stdscr,row+3,34+cols-48,"%2.2fM|",(float)(max_rt-row*scale)/1024);
-		else for (row=0;row<=31;row++) mvwprintw(stdscr,row+3,34+cols-48,"%4uk|",max_rt-row*scale);
+	      /* adjust scale, if it is not fixed */
+	      if (!max_bandwidth) {
+	        if (i>max_rt || j>max_rt) {
+		  adjust=1;
+		  if (i>j) max_rt=i; else max_rt=j;
+	        } else if (i<=max_rt-24*scale && j<=max_rt-24*scale) { adjust=1; max_rt=31*scale; };
+	        if (adjust) {
+		  adjust=!adjust;
+		  if (max_rt<32) max_rt=32;
+		  scale=max_rt/32;
+		  print_scale();
+	        };
 	      };
+	      i=scale_rows(i);
+	      j=scale_rows(j);
 	      /* print bar (incoming) */
-	      if (i>0) { if (i<(max_rt-31*scale)) i=1; else i=(i-(max_rt-31*scale))/scale+2; };
 	      for (row=34;row>=3;row--) {
 		if (i>0) attron(COLOR_PAIR(1));
 		for (col=0;col<width;col++) mvwaddch(stdscr,row,col+5,ACS_HLINE);
 		if (i>0) { attroff(COLOR_PAIR(1)); i--; }
 	      };
 	      /* print bar (outgoing) */
-	      if (j>0) { if (j<(max_rt-31*scale)) j=1; else j=(j-(max_rt-31*scale))/scale+2; };
 	      for (row=34;row>=3;row--) {
 		if (j>0) attron(COLOR_PAIR(2));
 		for (col=0;col<width;col++) mvwaddch(stdscr,row,2*width+5+col,ACS_HLINE);

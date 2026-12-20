@@ -230,6 +230,12 @@ char *token, *value;
 #endif
     } else if( strcasecmp( token, "INPUT" ) == 0 ) {
         if (value) input_method=str2in_method(value);
+#ifdef HAVE_CURSES
+    } else if( strcasecmp( token, "MINBANDWIDTH" ) == 0 ) {
+        if (value && atol(value)>=0) min_bandwidth=atol(value);
+    } else if( strcasecmp( token, "MAXBANDWIDTH" ) == 0 ) {
+        if (value && atol(value)>=0) max_bandwidth=atol(value);
+#endif
 	 } else if( strcasecmp( token, "ANSIOUT" ) == 0 ) {
 		 if (value) ansi_output=value[0]=='0' ? 0 : 1;
     } else if( strcasecmp( token, "DYNAMIC" ) == 0 ) {
@@ -326,6 +332,10 @@ void get_cmdln_options(int argc, char *argv[]) {
         {"allif",1,0,'a'},
         {"unit",1,0,'u'},
 		  {"ansiout",0,0,'N'},
+#ifdef HAVE_CURSES
+        {"min-bandwidth",1,0,1003},
+        {"max-bandwidth",1,0,1004},
+#endif
 #if EXTENDED_STATS        
         {"type",1,0,'T'},
         {"avglength",1,0,'A'},
@@ -438,6 +448,14 @@ void get_cmdln_options(int argc, char *argv[]) {
 				long_darwin_disk_names=!long_darwin_disk_names;
 				break;
 #endif
+#ifdef HAVE_CURSES
+			case 1003:
+				if (optarg && atol(optarg)>=0) min_bandwidth=atol(optarg);
+				break;
+			case 1004:
+				if (optarg && atol(optarg)>=0) max_bandwidth=atol(optarg);
+				break;
+#endif
 #ifdef HAVE_FORK
 			case 'D':
 				if (optarg) daemonize=atoi(optarg);
@@ -532,6 +550,9 @@ void get_cmdln_options(int argc, char *argv[]) {
         }
     }
     if (iface_list==NULL && show_all_if==1) show_all_if=2;
+#ifdef HAVE_CURSES
+    if (min_bandwidth>0 && min_bandwidth>=max_bandwidth) deinit(1, "max-bandwidth needs to be higher than min-bandwidth\n");
+#endif
 #if EXTENDED_STATS    
     /* default init of avg_length */
     if (avg_length==0) {

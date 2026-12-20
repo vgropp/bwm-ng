@@ -30,12 +30,12 @@ float get_time_delay(int iface_num);
 static inline ullong calc_new_values(ullong new, ullong old);
 t_iface_speed_stats convert2calced_values(t_iface_speed_stats new, t_iface_speed_stats old);
 t_iface_speed_stats convert2calced_disk_values(t_iface_speed_stats new, t_iface_speed_stats old);
+static inline void save_sum(struct inout_long *stats,struct inout_long new_stats_values);
 #if EXTENDED_STATS
 static inline void sub_avg_values(struct inouttotal_double *values,struct inouttotal_double data);
 static inline void add_avg_values(struct inouttotal_double *values,struct inouttotal_double data);
 static inline void save_avg_values(struct inouttotal_double *values,struct inouttotal_double *data,struct inout_long calced_stats,float multiplier);
 void save_avg(struct t_avg *avg,struct iface_speed_stats calced_stats,float multiplier);
-static inline void save_sum(struct inout_long *stats,struct inout_long new_stats_values);
 static inline void save_max(struct inouttotal_double *stats,struct inout_long calced_stats,float multiplier);
 #endif
 
@@ -94,14 +94,12 @@ float get_time_delay(int iface_num) {
 
 /* basically new-old, but handles "overflow" of source aswell */
 static inline ullong calc_new_values(ullong new, ullong old) {
-    /* FIXME: WRAP_AROUND _might_ be wrong for libstatgrab, where the type is always long long */
-    return (new>=old) ? (ullong)(new-old) : (ullong)((
-#ifdef HAVE_LIBKSTAT
-            (input_method==KSTAT_IN) ?
-            WRAP_32BIT :
-#endif
-            WRAP_AROUND)
-            -old)+new;
+    ullong limit=(input_method & COUNTER32_INPUT) ? WRAP_32BIT : WRAP_AROUND;
+    if (new>=old) return new-old;
+    /* 64bit counters dont wrap in practice, so the counter was reset (iface recreated,
+     * driver reloaded). with 32bit we cant tell a reset from a wrap, assume wrap */
+    if (limit>WRAP_32BIT || old>limit) return 0;
+    return limit-old+new+1;
 }
 
 
@@ -119,18 +117,20 @@ t_iface_speed_stats convert2calced_values(t_iface_speed_stats new, t_iface_speed
 
 /* calc actual new-old values */
 t_iface_speed_stats convert2calced_disk_values(t_iface_speed_stats new, t_iface_speed_stats old) {
-   t_iface_speed_stats calced_stats;
-	calced_stats.bytes.out=calc_new_values(new.bytes.out,old.bytes.out);
-	calced_stats.bytes.in=calc_new_values(new.bytes.in,old.bytes.in);
-	/* needed for linux stats, read and write count */
-	calced_stats.packets.out=calc_new_values(new.packets.out,old.packets.out)*(calc_new_values(new.errors.out,old.errors.out)+1);
-	calced_stats.packets.in=calc_new_values(new.packets.in,old.packets.in)*(calc_new_values(new.errors.in,old.errors.in)+1);
+	t_iface_speed_stats calced_stats=convert2calced_values(new,old);
+	/* errors holds the merged requests on linux, there are no errors for disks */
 	calced_stats.errors.in=0;
 	calced_stats.errors.out=0;
 	return calced_stats;
 }
 
 
+
+/* add current in and out bytes to totals struct */
+static inline void save_sum(struct inout_long *stats,struct inout_long new_stats_values) {
+    stats->in+=new_stats_values.in;
+    stats->out+=new_stats_values.out;
+}
 
 #if EXTENDED_STATS
 /* sub old values from cached for avg stats */
@@ -198,12 +198,6 @@ void save_avg(struct t_avg *avg,struct iface_speed_stats calced_stats,float mult
     }
 }
 
-/* add current in and out bytes to totals struct */
-static inline void save_sum(struct inout_long *stats,struct inout_long new_stats_values) {
-    stats->in+=new_stats_values.in;
-    stats->out+=new_stats_values.out;
-}
-
 /* lookup old max values and save new if higher */
 static inline void save_max(struct inouttotal_double *stats,struct inout_long calced_stats,float multiplier) {
     if (multiplier*calced_stats.in > stats->in)
@@ -215,23 +209,39 @@ static inline void save_max(struct inouttotal_double *stats,struct inout_long ca
 }
 #endif
 
+/* free everything an iface holds, but not the struct itself */
+static void free_iface(t_iface_stats *iface) {
+#if EXTENDED_STATS
+    struct double_list *list_p;
+    while ((list_p=iface->avg.first)!=NULL) {
+        iface->avg.first=list_p->next;
+        free(list_p);
+    }
+#endif
+    free(iface->if_name);
+}
+
+/* forget all ifaces and the total */
+void free_iface_stats(void) {
+    int i;
+    for (i=0;i<if_count;i++) free_iface(&if_stats[i]);
+    free(if_stats);
+    if_stats=NULL;
+    if_count=0;
+    free_iface(&if_stats_total);
+    memset(&if_stats_total,0,sizeof(t_iface_stats));
+}
+
 void clean_down_ifaces(void) {
 #ifdef IOCTL
-	int local_if_count;
-	t_iface_stats *new_if_stats = NULL;
-	int new_if_count = 0;
-	for (local_if_count=0;local_if_count<if_count;local_if_count++) {
-      /* check if its the correct if */
-		if (check_if_up(if_stats[local_if_count].if_name)) {
-			/* copy iface stats to new list */
-			new_if_count++;
-			new_if_stats=(t_iface_stats*)realloc(new_if_stats,sizeof(t_iface_stats)*new_if_count);
-			memcpy(&new_if_stats[new_if_count-1],&if_stats[local_if_count],(size_t)sizeof(t_iface_stats));
-		}
-	}	 
-	if (if_stats != NULL) free(if_stats);
-	if_stats = new_if_stats;
-	if_count = new_if_count;
+    int i,new_if_count=0;
+    for (i=0;i<if_count;i++) {
+        if (check_if_up(if_stats[i].if_name))
+            if_stats[new_if_count++]=if_stats[i];
+        else
+            free_iface(&if_stats[i]);
+    }
+    if_count=new_if_count;
 #endif
 }
 
@@ -266,15 +276,6 @@ int process_if_data (int hidden_if, t_iface_speed_stats tmp_if_stats,t_iface_spe
             if_stats[if_count-1].if_name=(char*)strdup("unknown");
         /* set it to current value, so there is no peak at first announce */
         if_stats[local_if_count].data=tmp_if_stats;
-        if (show_iface(iface_list,name,iface_is_up) && (net_input_method(input_method) || iface_is_up)) {
-            /* add the values to total stats now */
-            if_stats_total.data.bytes.out+=tmp_if_stats.bytes.out;
-            if_stats_total.data.bytes.in+=tmp_if_stats.bytes.in;
-            if_stats_total.data.packets.out+=tmp_if_stats.packets.out;
-            if_stats_total.data.packets.in+=tmp_if_stats.packets.in;
-            if_stats_total.data.errors.out+=tmp_if_stats.errors.out;
-            if_stats_total.data.errors.in+=tmp_if_stats.errors.in;
-        }
     }
 #if HAVE_GETTIMEOFDAY
     multiplier=(float)get_time_delay(local_if_count);
@@ -305,14 +306,11 @@ int process_if_data (int hidden_if, t_iface_speed_stats tmp_if_stats,t_iface_spe
     }
     /* save current stats for the next run */
     if_stats[local_if_count].data=tmp_if_stats;
-    /* add stats to new total */
-    if (show_iface(iface_list,name,iface_is_up)) {
-        stats->bytes.out+=tmp_if_stats.bytes.out;
-        stats->bytes.in+=tmp_if_stats.bytes.in;
-        stats->packets.out+=tmp_if_stats.packets.out;
-        stats->packets.in+=tmp_if_stats.packets.in;
-        stats->errors.out+=tmp_if_stats.errors.out;
-        stats->errors.in+=tmp_if_stats.errors.in;
+    /* add new-old to total, so ifaces which come, go or get hidden dont cause peaks */
+    if (sumhidden || show_iface(iface_list,name,iface_is_up)) {
+        save_sum(&stats->bytes,calced_stats.bytes);
+        save_sum(&stats->packets,calced_stats.packets);
+        save_sum(&stats->errors,calced_stats.errors);
     } 
 	return hidden_if;
 }	
@@ -320,7 +318,6 @@ int process_if_data (int hidden_if, t_iface_speed_stats tmp_if_stats,t_iface_spe
 /* handles and calls output totals of all interfaces */
 void finish_iface_stats (char verbose, t_iface_speed_stats stats, int hidden_if, int iface_number) {
     int i;
-    t_iface_speed_stats calced_stats;
 #if HAVE_GETTIMEOFDAY
     struct timeval now;
     float multiplier=0.0f;
@@ -334,19 +331,15 @@ void finish_iface_stats (char verbose, t_iface_speed_stats stats, int hidden_if,
 #else
 	float multiplier=(float)1000/delay;
 #endif   
-	if (net_input_method(input_method))
-		calced_stats=convert2calced_values(stats,if_stats_total.data);
-	else
-		calced_stats=convert2calced_disk_values(stats,if_stats_total.data);
 #if EXTENDED_STATS    
     /* save new max values in both, calced (for output) and final stats */
-    save_max(&if_stats_total.max.bytes,calced_stats.bytes,multiplier);
-    save_max(&if_stats_total.max.errors,calced_stats.errors,multiplier);
-    save_max(&if_stats_total.max.packets,calced_stats.packets,multiplier);
-    save_sum(&if_stats_total.sum.bytes,calced_stats.bytes);
-    save_sum(&if_stats_total.sum.packets,calced_stats.packets);
-    save_sum(&if_stats_total.sum.errors,calced_stats.errors);
-    save_avg(&if_stats_total.avg,calced_stats,multiplier);
+    save_max(&if_stats_total.max.bytes,stats.bytes,multiplier);
+    save_max(&if_stats_total.max.errors,stats.errors,multiplier);
+    save_max(&if_stats_total.max.packets,stats.packets,multiplier);
+    save_sum(&if_stats_total.sum.bytes,stats.bytes);
+    save_sum(&if_stats_total.sum.packets,stats.packets);
+    save_sum(&if_stats_total.sum.errors,stats.errors);
+    save_avg(&if_stats_total.avg,stats,multiplier);
 #endif
     if (verbose) {
         /* output total ifaces stats */
@@ -357,10 +350,8 @@ void finish_iface_stats (char verbose, t_iface_speed_stats stats, int hidden_if,
 #endif			
 			if (output_method==PLAIN_OUT || output_method==PLAIN_OUT_ONCE)
 				printf("%s------------------------------------------------------------------------------\n",output_method==PLAIN_OUT ? " " : "");
-        print_values(6+iface_number-hidden_if,2,"total",calced_stats,multiplier,if_stats_total);
+        print_values(6+iface_number-hidden_if,2,"total",stats,multiplier,if_stats_total);
     }
-    /* save the data in total-struct */
-    if_stats_total.data=stats;
 	if (output_method==PLAIN_OUT)
 		for (i=0;i<if_count-iface_number;i++) printf("%70s\n"," "); /* clear unused lines */
 	return;

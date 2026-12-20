@@ -28,13 +28,13 @@ void get_iface_stats_kstat (char verbose) {
     kstat_io_t     kio;	
     kstat_named_t *i_bytes=NULL,*o_bytes=NULL,*i_packets=NULL,*o_packets=NULL,*i_errors=NULL,*o_errors=NULL;
     char *name;
-    int hidden_if=0,current_if_num=0,my_errno=0;
+    int hidden_if=0,current_if_num=0;
     t_iface_speed_stats tmp_if_stats;
     t_iface_speed_stats stats; /* local struct, used to calc total values */
     
     memset(&stats,0,(size_t)sizeof(t_iface_speed_stats)); /* init it */
     kc = kstat_open();
-    if (kc==NULL) deinit(1, "kstat failed: %s\n",strerror(my_errno));
+    if (kc==NULL) deinit(1, "kstat failed: %s\n",strerror(errno));
     name=(char *)malloc(KSTAT_STRLEN);
     if (!name) {
 		kstat_close(kc);

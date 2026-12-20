@@ -62,10 +62,7 @@ void handle_gui_input(char c) {
 				if (input_method>INPUT_MASK) input_method=1;
 			} while (!(input_method & INPUT_MASK)); 
             /* switched input, reset iface stats */
-            free(if_stats);
-            if_stats=NULL;
-            if_count=0;
-            memset(&if_stats_total,0,(size_t)sizeof(t_iface_stats));
+            free_iface_stats();
             break;
         case 'q':
         case 'Q':
@@ -140,6 +137,10 @@ int init_curses(void) {
 }
 
 void sigwinch(int sig) {
+     resize_pending=1;
+}
+
+void resize_curses(void) {
      struct winsize size;
      if (ioctl(fileno(stdout), TIOCGWINSZ, &size) == 0) { 
        if (endwin()==ERR) deinit(1, "failed to deinit curses: %s\n",strerror(errno));

@@ -91,6 +91,12 @@ EXTERN t_iface_stats *if_stats;
 /* total struct */
 EXTERN t_iface_stats if_stats_total;
 
+EXTERN char start_time[30];
+
+/* set by the signal handlers, checked in the main loop */
+EXTERN volatile sig_atomic_t quit_pending;
+#ifdef HAVE_CURSES
+EXTERN volatile sig_atomic_t resize_pending;
 #endif
 
-EXTERN char start_time[30];
+#endif

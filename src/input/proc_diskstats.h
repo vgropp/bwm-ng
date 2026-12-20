@@ -23,6 +23,7 @@
 #define __PROC_DISKSTATS_H 
 
 #include "retrieve.h"
+#include <ctype.h>
 
 #ifdef PROC_DISKSTATS
 #define LOOP_MAJOR 7

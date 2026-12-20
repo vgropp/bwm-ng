@@ -81,7 +81,9 @@ void get_disk_stats_proc (char verbose) {
 
 	if (!diskstats_works) {
 		if (!(f=fopen(PROC_PARTITIONS_FILE,"r"))) {
-			diskstats_works = 1;
+			free(name);
+			free(buffer);
+			deinit(1, "open of %s and %s failed: %s\n",PROC_DISKSTATS_FILE,PROC_PARTITIONS_FILE,strerror(errno));
 		} else {
 			/* skip first two lines in /proc/partitions */
 			if (fgets(buffer,MAX_LINE_BUFFER,f) &&

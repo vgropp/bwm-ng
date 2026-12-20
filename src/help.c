@@ -132,8 +132,9 @@ void print_online_help() {
     };
     mvwprintw(helpwin,14,2," press any key to continue... ");
     wrefresh(helpwin);
-    timeout(-1);
-    getch();
+    /* wake up now and then to notice signals */
+    timeout(250);
+    while (getch()==ERR && !quit_pending && !resize_pending);
     timeout(delay);
     delwin(helpwin);
 }

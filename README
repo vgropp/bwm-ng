@@ -1,5 +1,5 @@
-bwm-ng v0.6.3
-Copyright (C) 2004-2021 Volker Gropp (bwmng@gropp.org)
+bwm-ng v0.7
+Copyright (C) 2004-2026 Volker Gropp (bwmng@gropp.org)
 http://www.gropp.org/?id=projects&sub=bwm-ng
 
 What is this?
@@ -10,12 +10,12 @@ io bandwidth monitor for Linux, BSD, Solaris, Mac OS X and others.
 
 Short list of features:
 - supports /proc/net/dev, netstat, getifaddr, sysctl, kstat, /proc/diskstats 
-  /proc/partitions, IOKit, devstat and libstatgrab
+  /proc/partitions, /proc/net/rt_acct, IOKit, devstat and libstatgrab
 - unlimited number of interfaces/devices supported
 - interfaces/devices are added or removed dynamically from list
-- white-/blacklist of interfaces/devices
+- white-/blacklist and sorting of interfaces/devices
 - output of KB/s, Kb/s, packets, errors, average, max and total sum
-- output in curses, plain console, CSV or HTML
+- output in curses, plain console, CSV, HTML or JSON
 - configfile
 
 This was influenced by the old bwm util written by written by Barney

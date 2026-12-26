@@ -384,8 +384,13 @@ void get_cmdln_options(int argc, char *argv[]) {
         if (o==-1) break;
     }
     opterr=1;
-    if (optind < argc) {
+    /* if the last option has no value, musl moves the NULL at the end in front of the config file */
+    if (optind <= argc && argv[optind]!=NULL) {
         read_config(argv[optind]);
+        /* getopt moved it to the end, dont use it as value of the last option */
+        argc=optind;
+        if (argv[argc-1]==NULL) argc--;
+        argv[argc]=NULL;
     } else {
         read_config("/etc/bwm-ng.conf");
 #ifdef HAVE_GETPWUID    

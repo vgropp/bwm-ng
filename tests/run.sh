@@ -60,6 +60,10 @@ if "$BWM" -h | grep -q CONFIGFILE; then
 	netdev "$TMP/net" lo 1000 lan 1000 nosuchif 1000
 	printf 'ALLIF=0\nINTERFACES=lan\n' > "$TMP/conf"
 	check "ALLIF=0" "lan total " "$("$BWM" -f "$TMP/net" -o csv -c 1 -t 10 "$TMP/conf" | names)"
+	check "optional value after config" "lo lan total " "$("$BWM" -f "$TMP/net" -o csv -c 1 -t 10 "$TMP/conf" -a | names)"
+	if "$BWM" --version > /dev/null; then
+		check "long optional value after config" "lo lan total " "$("$BWM" -f "$TMP/net" -o csv -c 1 -t 10 "$TMP/conf" --allif | names)"
+	fi
 	echo "ALLIF=2" > "$TMP/conf"
 	check "ALLIF=2" "lo lan nosuchif total " "$("$BWM" -f "$TMP/net" -o csv -c 1 -t 10 "$TMP/conf" | names)"
 fi

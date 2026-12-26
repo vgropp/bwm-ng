@@ -5,6 +5,7 @@ unreleased Volker Gropp <bwmng(at)gropp.org>
 	  netstat work without a rebuild. unknown formats are an error now
 	* fix detection of netstat on newer FreeBSD, NetBSD and OpenBSD and with a
 	  translated netstat
+	* fix missing newline in csv output of type rate with netstat input
 	* more tests for make check
 
 2026-12-20 (0.7) Volker Gropp <bwmng(at)gropp.org>

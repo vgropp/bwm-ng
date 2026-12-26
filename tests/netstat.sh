@@ -49,6 +49,15 @@ check() {
 		echo "FAILED: $name: expected '$expected ' got '$got'"
 		failed=1
 	fi
+	# type rate has other columns, but the same ifaces
+	expected=$(echo "$expected" | tr ' ' '\n' | cut -d';' -f1)
+	got=$("$BWM" -i netstat -o csv -T rate -c 1 -t 10 "$@" "$TMP/empty" | cut -d';' -f2)
+	if [ "$got" = "$expected" ]; then
+		echo "ok: $name, rate"
+	else
+		echo "FAILED: $name, rate: expected '$expected' got '$got'"
+		failed=1
+	fi
 	rm -f "$TMP"/i*.[0-9] "$TMP"/count.*
 }
 

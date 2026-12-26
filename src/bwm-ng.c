@@ -278,7 +278,7 @@ int main (int argc, char *argv[]) {
 #ifdef HAVE_CURSES		
 		if (output_method==CURSES_OUT || output_method==CURSES2_OUT) {
 			refresh();
-			handle_gui_input(getch());
+			handle_gui_input(get_key(delay));
 		} else 
 #endif			
         /* or just wait delay ms */

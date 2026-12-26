@@ -12,6 +12,8 @@ unreleased Volker Gropp <bwmng(at)gropp.org>
 	  path in --with-netstat*
 	* disk names with a single slash are not shortened anymore, cciss/c0d0 and
 	  cciss/c0d1 were both shown as ccissc0
+	* fix endless loop without delay in curses output if stdin is closed
+	  or at its end
 	* more tests for make check
 
 2026-12-20 (0.7) Volker Gropp <bwmng(at)gropp.org>

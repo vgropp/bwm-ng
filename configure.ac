@@ -654,25 +654,16 @@ if [ test $withval != "no" ]; then
     if [ test $NETSTAT_BYTE != "1" ]; then
         AC_DEFINE_UNQUOTED([NETSTAT_BSD],[1],[use bsd like netstat])
 		NETSTAT_DEFINED="1"
-		 if [ test $NETSTAT_ADDED -eq 0 ]; then
-			 INPUT_SYSTEM="$INPUT_SYSTEM netstat.$OBJEXT"
-			 NETSTAT_ADDED=1
-		 fi
+		 NETSTAT_ADDED=1
     else
         AC_DEFINE_UNQUOTED([NETSTAT_BSD_BYTES],[1],[use bsd like netstat including bytes info])
 		NETSTAT_DEFINED="1"
-		  if [ test $NETSTAT_ADDED -eq 0 ]; then
-			 INPUT_SYSTEM="$INPUT_SYSTEM netstat.$OBJEXT"
-			 NETSTAT_ADDED=1
-		  fi 
+		  NETSTAT_ADDED=1
     fi
     if [ test $NETSTAT_LINK != "0" ]; then
         AC_DEFINE_UNQUOTED([NETSTAT_BSD_LINK],[1],[use bsd like netstat with link switch])
 			NETSTAT_DEFINED="1"
-		 if [ test $NETSTAT_ADDED -eq 0 ]; then
-			 INPUT_SYSTEM="$INPUT_SYSTEM netstat.$OBJEXT"
-			 NETSTAT_ADDED=1
-		 fi
+		 NETSTAT_ADDED=1
     fi
 else 
     NETSTAT_DEFINED="1"
@@ -689,10 +680,7 @@ if [ test $withval != "no" ]; then
         echo "GNU net-tools like version forced"
     fi
     AC_DEFINE_UNQUOTED([NETSTAT_LINUX],[1],[use GNU net-tools netstat])
-    if [ test $NETSTAT_ADDED -eq 0 ]; then
-       INPUT_SYSTEM="$INPUT_SYSTEM netstat.$OBJEXT"
-       NETSTAT_ADDED=1
- 	 fi
+    NETSTAT_ADDED=1
     NETSTAT_DEFINED="1"
 else
     NETSTAT_DEFINED="1"
@@ -709,10 +697,7 @@ if [ test $withval != "no" ]; then
         echo "GNU net-tools like version forced"
     fi
     AC_DEFINE_UNQUOTED([NETSTAT_LINUX],[1],[use GNU net-tools netstat])
-    if [ test $NETSTAT_ADDED -eq 0 ]; then
-       INPUT_SYSTEM="$INPUT_SYSTEM netstat.$OBJEXT"
-       NETSTAT_ADDED=1
- 	 fi
+    NETSTAT_ADDED=1
     NETSTAT_DEFINED="1"
 else
     NETSTAT_DEFINED="1"
@@ -731,10 +716,7 @@ if [ test $withval != "no" ]; then
     fi
     AC_DEFINE_UNQUOTED([NETSTAT_SOLARIS],[1],[use Solaris netstat theme])
     NETSTAT_DEFINED="1"
-	 if [ test $NETSTAT_ADDED -eq 0 ]; then
-		 INPUT_SYSTEM="$INPUT_SYSTEM netstat.$OBJEXT"
-		 NETSTAT_ADDED=1
-	 fi
+	 NETSTAT_ADDED=1
 
 else
     NETSTAT_DEFINED="1"
@@ -752,10 +734,7 @@ if [ test $withval != "no" ]; then
     fi
     AC_DEFINE_UNQUOTED([NETSTAT_NETBSD],[1],[use NetBSD/OpenBSD like netstat])
     NETSTAT_DEFINED="1"
-	 if [ test $NETSTAT_ADDED -eq 0 ]; then
-		 INPUT_SYSTEM="$INPUT_SYSTEM netstat.$OBJEXT"
-		 NETSTAT_ADDED=1
-	 fi
+	 NETSTAT_ADDED=1
 
 else
     NETSTAT_DEFINED="1"
@@ -771,84 +750,48 @@ if [ test "${EGREP}" ]; then
     AC_CHECK_PROGS([NETSTAT_CMD],[netstat])
     if [ test "${NETSTAT_CMD}" ]; then
         AC_MSG_CHECKING([for netstat version])
-        net_test=`${NETSTAT_CMD} -ia 2>/dev/null | ${EGREP} "Iface +MTU +RX-OK +RX-ERR +RX-DRP +RX-OVR +TX-OK +TX-ERR +TX-DRP +TX-OVR +Flg"`
-        if [ test "${net_test}" ]; then
-        		AC_MSG_RESULT([GNU net-tools like newer version found])
-				AC_DEFINE_UNQUOTED([NETSTAT_LINUX],[1],[use GNU net-tools netstat])
-			 	if [ test $NETSTAT_ADDED -eq 0 ]; then
-					 INPUT_SYSTEM="$INPUT_SYSTEM netstat.$OBJEXT"
-					 NETSTAT_ADDED=1
-			 	fi
+        # usage: netstat_has <options> <header>, the header might be translated
+        netstat_has() {
+            LC_ALL=C ${NETSTAT_CMD} $1 2>/dev/null | ${EGREP} "$2" >/dev/null
+        }
+        NETSTAT_ADDED=1
+        # columns are searched by the header at runtime, newer versions have more of them
+        if netstat_has "-ia" "Iface +MTU +(Met +)?RX-OK +RX-ERR .*TX-OK +TX-ERR "; then
+            AC_MSG_RESULT([GNU net-tools like version found])
+            AC_DEFINE_UNQUOTED([NETSTAT_LINUX],[1],[use GNU net-tools netstat])
+        elif netstat_has "-ib" "Name +Mtu +Network +Address +Ibytes +Obytes"; then
+            AC_MSG_RESULT([Net/OpenBSD version found])
+            AC_DEFINE_UNQUOTED([NETSTAT_NETBSD],[1],[Use Net/OpenBSD netstat])
+        elif netstat_has "-iW" "Name +Mtu +Network +Address +Ipkts +Ierrs +(Idrop +)?Opkts +Oerrs +Coll"; then
+            if netstat_has "-iW -b" "Name +Mtu +Network +Address +Ipkts +Ierrs +(Idrop +)?Ibytes +Opkts +Oerrs +Obytes +Coll"; then
+                AC_MSG_RESULT([BSD like version with byte info found])
+                AC_DEFINE_UNQUOTED([NETSTAT_BSD_BYTES],[1],[bsd like version with byte info])
+            else
+                AC_MSG_RESULT([BSD like version found])
+                AC_DEFINE_UNQUOTED([NETSTAT_BSD],[1],[BSD like netstat])
+            fi
+            AC_MSG_CHECKING([for netstat -f link])
+            if netstat_has "-iW -f link" "Name +Mtu +Network +Address +Ipkts +Ierrs +(Idrop +)?Opkts +Oerrs +Coll"; then
+                AC_MSG_RESULT([yes])
+                AC_DEFINE_UNQUOTED([NETSTAT_BSD_LINK],[1],[enable link info for netstat])
+            else
+                AC_MSG_RESULT([no])
+            fi
+        elif netstat_has "-i -f inet -f inet6" "Name +Mtu +Net/Dest +Address +Ipkts +Ierrs +Opkts +Oerrs +Collis +Queue"; then
+            AC_MSG_RESULT([solaris version found])
+            AC_DEFINE_UNQUOTED([NETSTAT_SOLARIS],[1],[use Solaris netstat])
         else
-        net_test=`${NETSTAT_CMD} -ia 2>/dev/null | ${EGREP} "Iface +MTU +Met +RX-OK +RX-ERR +RX-DRP +RX-OVR +TX-OK +TX-ERR +TX-DRP +TX-OVR +Flg"`
-        if [ test "${net_test}" ]; then
-        		AC_MSG_RESULT([GNU net-tools like version found])
-				AC_DEFINE_UNQUOTED([NETSTAT_LINUX],[1],[use GNU net-tools netstat])
-			 	if [ test $NETSTAT_ADDED -eq 0 ]; then
-					 INPUT_SYSTEM="$INPUT_SYSTEM netstat.$OBJEXT"
-					 NETSTAT_ADDED=1
-			 	fi
-        else
-            net_test=`${NETSTAT_CMD} -iW 2>/dev/null | ${EGREP} "Name +Mtu +Network +Address +Ipkts +Ierrs +Opkts +Oerrs +Coll"`
-            if [ test "${net_test}" ]; then
-				net_test2=`${NETSTAT_CMD} -iW -b 2>/dev/null | ${EGREP} "Name +Mtu +Network +Address +Ipkts +Ierrs +Ibytes +Opkts +Oerrs +Obytes +Coll"`
-				if [ test "${net_test2}" ]; then
-					AC_MSG_RESULT([BSD like version with byte info found])
-					AC_DEFINE_UNQUOTED([NETSTAT_BSD_BYTES],[1],[bsd like version with byte info])
-				   if [ test $NETSTAT_ADDED -eq 0 ]; then
-				  	 	INPUT_SYSTEM="$INPUT_SYSTEM netstat.$OBJEXT"
-					 	NETSTAT_ADDED=1
-				 	fi
-				else
-	             AC_MSG_RESULT([BSD like version found])
-					 AC_DEFINE_UNQUOTED([NETSTAT_BSD],[1],[BSD like netstat])
-					 if [ test $NETSTAT_ADDED -eq 0 ]; then
-						 INPUT_SYSTEM="$INPUT_SYSTEM netstat.$OBJEXT"
-						 NETSTAT_ADDED=1
-					 fi
-				fi
-				AC_MSG_CHECKING([for netstat -f link])
-				net_test3=`${NETSTAT_CMD} -iW -f link 2>/dev/null | ${EGREP} "Name +Mtu +Network +Address +Ipkts +Ierrs +Opkts +Oerrs +Coll"`
-				if [ test "${net_test3}" ]; then
-					AC_MSG_RESULT([yes])
-					AC_DEFINE_UNQUOTED([NETSTAT_BSD_LINK],[1],[enable link info for netstat])
-					 if [ test $NETSTAT_ADDED -eq 0 ]; then
-						 INPUT_SYSTEM="$INPUT_SYSTEM netstat.$OBJEXT"
-						 NETSTAT_ADDED=1
-					 fi
-				else
-					AC_MSG_RESULT([no])
-				fi
-			else
-                net_test=`${NETSTAT_CMD} -i -f inet -f inet6 2>/dev/null | ${EGREP} "Name +Mtu +Net/Dest +Address +Ipkts +Ierrs +Opkts +Oerrs +Collis +Queue"`
-                if [ test "${net_test}" ]; then
-                    AC_MSG_RESULT([solaris version found])
-                    AC_DEFINE_UNQUOTED([NETSTAT_SOLARIS],[1],[use Solaris netstat])
-						 if [ test $NETSTAT_ADDED -eq 0 ]; then
-							 INPUT_SYSTEM="$INPUT_SYSTEM netstat.$OBJEXT"
-							 NETSTAT_ADDED=1
-						 fi
-                else 
-                    net_test=`${NETSTAT_CMD} -ibd 2>/dev/null | ${EGREP} "Name +Mtu +Network +Address +Ibytes +Obytes +Drop"`
-                    if [ test "${net_test}" ]; then
-                        AC_MSG_RESULT([Net/OpenBSD version found])
-                        AC_DEFINE_UNQUOTED([NETSTAT_NETBSD],[1],[Use Net/OpenBSD netstat])
-								 if [ test $NETSTAT_ADDED -eq 0 ]; then
-									 INPUT_SYSTEM="$INPUT_SYSTEM netstat.$OBJEXT"
-									 NETSTAT_ADDED=1
-								 fi
-                    else
-        				AC_MSG_RESULT([unknown netstat version - disabled])
+            NETSTAT_ADDED=0
+            AC_MSG_RESULT([unknown netstat version - disabled])
 echo "*********************************************
   please mail 'netstat -i' output to author
 *********************************************"
-                    fi
-                fi
-            fi
-          fi
         fi
     fi
 fi
+fi
+if [ test $NETSTAT_ADDED -eq 1 ]; then
+    INPUT_SYSTEM="$INPUT_SYSTEM netstat.$OBJEXT"
 fi
 
 AC_QEF_C_NORETURN

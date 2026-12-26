@@ -107,6 +107,63 @@ if "$BWM" -h | grep -q rtacctfile && "$BWM" --version > /dev/null; then
 	"$BWM" -i rtacct --rtacctfile "$TMP/empty" -o csv -c 1 -t 10 "$TMP/empty" > /dev/null
 	check "broken rtacct" 1 $?
 fi
+
+# all outputs with the same change of the counters. sum is used, as the other types depend on the time
+if "$BWM" -h | grep -q -e --type; then
+	# usage: outnet <file> <values of lan>
+	outnet() {
+		netdev "$TMP/$1" wan 5000000000
+		echo "  lan:$2" >> "$TMP/$1"
+	}
+	outnet out "5000000000 100 10 0 0 0 0 0 6000000000 200 20 0 0 0 0 0"
+	outnet out.new "5000001536 107 13 0 0 0 0 0 9221225472 205 21 0 0 0 0 0"
+	# usage: output <case> <options>
+	output() {
+		name=$1; shift
+		"$BWM" -f "$TMP/out" -c 1 -t 4000 -a 2 "$@" "$TMP/empty" > "$TMP/out.$name" &
+	}
+	output csv -o csv -T sum
+	output rate -o csv -T rate
+	output max -o csv -T max
+	output avg -o csv -T avg
+	output json -o json -T sum
+	output html -o html -T sum
+	output htmlheader -o html -T sum -H 1 -R 7
+	output bytes -o plain -T sum
+	output bits -o plain -T sum -u bits
+	output packets -o plain -T sum -u packets
+	output errors -o plain -T sum -u errors
+	output dynbytes -o plain -T sum -d 1
+	output dynbits -o plain -T sum -d 1 -u bits
+	if [ -n "$disk" ]; then
+		cat > "$TMP/parts" <<END
+   8       0 sda 100 5 800 1 200 6 1600 1 0 1 1 0 0 0 0 0 0
+   7       0 loop0 1 0 8 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   8       1 sda1 10 80 20 160
+END
+		cat > "$TMP/parts.new" <<END
+   8       0 sda 103 9 810 1 205 9 1604 1 0 1 1 0 0 0 0 0 0
+   7       0 loop0 9 0 99 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   8       1 sda1 11 82 22 163
+END
+		output parts -i disk --diskstatsfile "$TMP/parts" -o csv -T sum
+		output diskplain -i disk --diskstatsfile "$TMP/parts" -o plain -T sum -u packets
+	fi
+	if [ -n "$disk" ] && "$BWM" -h | grep -q partitionsfile; then
+		# linux 2.4, the values are in the file stat of the same directory
+		mkdir "$TMP/old" "$TMP/old.new"
+		printf 'major minor  #blocks  name\n\n   8     0  1000 sda\n   8     1  500 sda1\n' > "$TMP/old/partitions"
+		echo "disk_io: (3,0):(1,1,1,1,1) (8,0):(300,100,800,200,1600) " > "$TMP/old/stat"
+		echo "disk_io: (3,0):(9,9,9,9,9) (8,0):(308,103,810,205,1604) " > "$TMP/old/stat.new"
+		output partitions -i disk --diskstatsfile "$TMP/none" --partitionsfile "$TMP/old/partitions" -o csv -T sum
+	fi
+	(
+		sleep 2
+		for file in out parts old/stat; do
+			[ ! -f "$TMP/$file.new" ] || mv -f "$TMP/$file.new" "$TMP/$file"
+		done
+	) &
+fi
 wait
 
 [ ! -f "$TMP/rtacct" ] || check "rtacct" "realm200 total 16843009" "$(tail -n 2 "$TMP/rtacct.out" | names)$(delta rtacct total)"
@@ -118,6 +175,101 @@ check "total without hidden" 100 "$(delta hidden total)"
 check "total with hidden" 150 "$(delta sumhidden total)"
 # column 11 is packets_in since last output
 [ -z "$disk" ] || check "disk reads" 10 "$(grep ';sda;' "$TMP/disk.out" | tail -n 1 | cut -d';' -f11)"
+
+if [ -f "$TMP/out.csv" ]; then
+	# without the timestamp
+	csv() { cut -d';' -f2- "$TMP/out.$1" | tr '\n' ' '; }
+	check "csv sum" "wan;0;0;0;0;0;0;0;0 lan;3221225472;1536;3221227008;5;7;12;1;3 total;3221225472;1536;3221227008;5;7;12;1;3 " "$(csv csv)"
+
+	# the rate depends on the time, so only check if it is close to 4 seconds. avg has two items, the first one is 0
+	# usage: near <name> <case> <column> <expected>
+	near() { check "$1" ok "$(awk -F';' -v c="$3" -v e="$4" '$2=="lan" {print ($c>e*0.8 && $c<e*1.05) ? "ok" : $c}' "$TMP/out.$2")"; }
+	near "csv rate" rate 3 805306368
+	near "csv rate bits" rate 17 6442450944
+	near "csv max" max 3 805306368
+	near "csv avg" avg 3 402653184
+	check "csv rate counters" "1536;3221225472;7;5;3;1;12288;25769803776" "$(grep ';lan;' "$TMP/out.rate" | cut -d';' -f6,7,11,12,15,16,20,21)"
+
+	if "$BWM" -h | grep -q ', json'; then
+		check "json sum" '"interface":"lan","type":"sum","bytes":{"in":1536,"out":3221225472,"total":3221227008},"packets":{"in":7,"out":5,"total":12},"errors":{"in":3,"out":1,"total":4}}' \
+			"$(sed -n '2s/^{"timestamp":[0-9]*\.[0-9]*,//p' "$TMP/out.json")"
+	fi
+	if "$BWM" -h | grep -q 'plain.*, html'; then
+		check "html sum" '<tr><td class="bwm-ng-name">            lan:</td><td class="bwm-ng-in"><span class="bwm-ng-error">           1.50 KB  </span> </td><td class="bwm-ng-out"><span class="bwm-ng-error">     3145728.00 KB  </span> </td><td class="bwm-ng-total"><span class="bwm-ng-error">     3145729.50 KB  </span></td></tr>' \
+			"$(grep 'lan:' "$TMP/out.html")"
+		check "html without header" 0 "$(grep -c '<html>' "$TMP/out.html")"
+		check "html header" "1 1 1" "$(for tag in '<html>' 'CONTENT="7"' '</html>'; do grep -c "$tag" "$TMP/out.htmlheader"; done | tr '\n' ' ' | sed 's/ $//')"
+	fi
+
+	# usage: plain <case> <expected values of lan>
+	plain() { check "plain $1" "            lan:$2" "$(grep 'lan:' "$TMP/out.$1")"; }
+	plain bytes "           1.50 KB        3145728.00 KB        3145729.50 KB  "
+	plain bits "          12.29 kb       25769803.78 kb       25769816.06 kb  "
+	plain packets "            7.00 P               5.00 P              12.00 P  "
+	plain errors "            3.00 E               1.00 E               4.00 E  "
+	plain dynbytes "           1.50 KB              3.00 GB              3.00 GB  "
+	plain dynbits "          12.29 kb             25.77 Gb             25.77 Gb  "
+
+	if [ -n "$disk" ]; then
+		# sectors have 512 bytes, merged requests are no errors, loop devices are skipped
+		check "disk with old partition" "sda;2048;5120;7168;5;3;8;0;0 sda1;1536;1024;2560;2;1;3;0;0 total;3584;6144;9728;7;4;11;0;0 " "$(csv parts)"
+		check "disk plain" "            sda:            3.00 #               5.00 #               8.00 #  " "$(grep 'sda:' "$TMP/out.diskplain")"
+	fi
+	[ ! -f "$TMP/out.partitions" ] || check "disk of linux 2.4" "sda;2048;5120;7168;5;3;8;0;0 total;2048;5120;7168;5;3;8;0;0 " "$(csv partitions)"
+fi
+
+# config file: spaces, unknown keys and comments are fine, the command line wins
+if "$BWM" -h | grep -q CONFIGFILE; then
+	netdev "$TMP/net" lan 1000 eth1 1000 "eth0" 1000
+	cat > "$TMP/conf" <<END
+# OUTPUT=plain
+no value
+unknown=1
+
+  output = none
+count=1
+TIMEOUT=10
+PROCFILE=$TMP/net
+CSVCHAR=,
+ALLIF=0
+INTERFACES=%lan
+SUMHIDDEN=1
+SORT=name
+END
+	printf '\tOUTPUT=CSV  \n' >> "$TMP/conf"
+	check "config" "eth0 eth1 total " "$("$BWM" "$TMP/conf" -a 2 | cut -d, -f2 | tr '\n' ' ')"
+	check "config and options" "eth1 eth0 total " "$("$BWM" -C ';' "$TMP/conf" -a 2 -s none | names)"
+	for option in OUTPUT INPUT SORT; do
+		echo "$option=nosuchvalue" > "$TMP/conf"
+		"$BWM" "$TMP/conf" -f "$TMP/net" -c 1 -t 10 > /dev/null
+		check "config with invalid $option" 1 $?
+	done
+fi
+
+# options
+netdev "$TMP/net" lan 1000 wan 1000
+check "blacklist" "wan total " "$("$BWM" -f "$TMP/net" -o csv -c 1 -t 10 -a 2 -I %LAN "$TMP/empty" | names)"
+check "count 0 skips the first output" 1 "$( ("$BWM" -f "$TMP/net" -o csv -c 0 -t 1500 "$TMP/empty" & pid=$!; sleep 2; kill $pid; wait $pid) | grep -c total)"
+for option in "-o nosuchvalue" "-i nosuchvalue" "-s nosuchvalue" "-X"; do
+	"$BWM" "$TMP/empty" -f "$TMP/net" -c 1 $option > /dev/null
+	check "invalid option $option" 1 $?
+done
+
+"$BWM" -t > /dev/null
+check "missing value" 1 $?
+check "missing optional value" "lan wan total " "$("$BWM" -f "$TMP/net" -o csv -c 1 -t 10 -I lan,wan -s none -S | names)"
+
+# broken files
+echo "nothing useful" > "$TMP/broken"
+"$BWM" -f "$TMP/broken" -o csv -c 1 -t 10 "$TMP/empty" > /dev/null
+check "too short procfile" 1 $?
+printf 'a\nb\nno colon\n' > "$TMP/broken"
+"$BWM" -f "$TMP/broken" -o csv -c 1 -t 10 "$TMP/empty" > /dev/null
+check "procfile without colon" 1 $?
+if [ -n "$disk" ]; then
+	"$BWM" -i disk --diskstatsfile "$TMP/broken" -o csv -c 1 -t 10 "$TMP/empty" > /dev/null
+	check "broken diskstats" 1 $?
+fi
 
 check "sort by list" "wan lan total " "$("$BWM" -f "$TMP/total" -o csv -c 1 -t 10 -a 0 -I wan,lan -s list "$TMP/empty" | names)"
 netdev "$TMP/net" eth10 1 eth2 1 br0 1

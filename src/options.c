@@ -418,7 +418,8 @@ void get_cmdln_options(int argc, char *argv[]) {
                       exit(EXIT_FAILURE);
                       break;
             /* ugly workaround to handle optional arguments for all platforms */                      
-            case ':': if (!strcmp(argv[optind-1],"-a") || !strcasecmp(argv[optind-1],"--allif")) 
+            case ':': if (optind>argc) optind=argc; /* musl counts the missing argument */
+                      if (!strcmp(argv[optind-1],"-a") || !strcasecmp(argv[optind-1],"--allif")) 
                             show_all_if=1;
                       else if (!strcmp(argv[optind-1],"-d") || !strcasecmp(argv[optind-1],"--dynamic"))
                             dynamic=1;

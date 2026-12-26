@@ -1,4 +1,4 @@
-unreleased Volker Gropp <bwmng(at)gropp.org>
+2026-12-26 (0.7.1) Volker Gropp <bwmng(at)gropp.org>
 
 	* fix crash with musl if the value of the last option is missing, like bwm-ng -a
 	* netstat input finds the columns by the header, so newer and older versions of

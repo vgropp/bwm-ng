@@ -1,3 +1,17 @@
+Changes in 0.7.1:
+
+   NOTE: disk names with a single slash are not shortened anymore. if you use
+   --interfaces with a name like ccissc0, change it to cciss/c0d0
+
+   * netstat input works with newer and older versions of netstat without a rebuild
+   * fix detection of netstat on newer FreeBSD, NetBSD and OpenBSD
+   * fix crash with musl if the value of the last option is missing, like bwm-ng -a
+   * fix config file used as value of an option, like in bwm-ng my.conf -a
+   * fix --netstat and the path in --with-netstat*, they had no effect or didnt build
+   * fix missing newline in csv output of type rate with netstat input
+   * fix cciss/c0d0 and cciss/c0d1 shown with the same name
+   * fix 100% cpu usage with curses output if stdin is closed
+
 Changes in 0.7:
 
    NOTE: ALLIF in the config file works now, it was always handled like 1

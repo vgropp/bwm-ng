@@ -58,6 +58,33 @@ jobs:
     - name: check route realms
       run: sudo tests/rtacct.sh || [ $? = 77 ]
 
+  # the formats of other systems, make check uses a faked netstat
+  netstat:
+    if: github.event.pull_request.user.login != 'renovate[bot]' && !(github.ref_name == 'main' && github.actor == 'renovate[bot]')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        options:
+        - "--with-netstatlinuxnew"
+        - "--with-netstatbsd"
+        - "--with-netstatbsd --enable-netstatbyte --enable-netstatlink"
+        - "--with-netstatnetbsd"
+        - "--with-netstatsolaris"
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: setup
+      run: autoreconf -v -i -s -W all
+    - name: configure
+      run: ./configure ${{ matrix.options }} CFLAGS="-g -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all"
+    - name: build
+      run: make
+    - name: check
+      run: make check || { cat tests/*.log; exit 1; }
+    # 77 is skipped, but it is the reason for this job
+    - name: check netstat
+      run: BWM=src/bwm-ng tests/netstat.sh
+
   linux-32bit:
     if: github.event.pull_request.user.login != 'renovate[bot]' && !(github.ref_name == 'main' && github.actor == 'renovate[bot]')
     runs-on: ubuntu-latest

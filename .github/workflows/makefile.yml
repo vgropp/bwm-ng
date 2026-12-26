@@ -67,6 +67,7 @@ jobs:
       matrix:
         options:
         - "--with-netstatlinuxnew"
+        - "--with-netstatlinux=netstat --enable-netstatpath"
         - "--with-netstatbsd"
         - "--with-netstatbsd --enable-netstatbyte --enable-netstatlink"
         - "--with-netstatnetbsd"

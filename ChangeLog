@@ -10,6 +10,8 @@ unreleased Volker Gropp <bwmng(at)gropp.org>
 	  bwm-ng my.conf -a. the config file was used as value
 	* fix --netstat and NETSTAT in config file, they had no effect. fix build with a
 	  path in --with-netstat*
+	* disk names with a single slash are not shortened anymore, cciss/c0d0 and
+	  cciss/c0d1 were both shown as ccissc0
 	* more tests for make check
 
 2026-12-20 (0.7) Volker Gropp <bwmng(at)gropp.org>

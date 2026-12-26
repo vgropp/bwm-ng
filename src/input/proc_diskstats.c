@@ -26,12 +26,13 @@
 int get_short_devfs_name(char *devicename);
 
 /* convert devfs name to a short abr - some ugly code 
+ * names with one slash like cciss/c0d0 are no devfs path and would lose the disk
  * return: 1 on success, -1 on nothing to be done, 0 on failure */
 int get_short_devfs_name(char *devicename) {
 	char *short_devicename=NULL;
 	char *ptr=NULL;
 
-	if ((ptr=strchr(devicename,'/'))) {
+	if ((ptr=strchr(devicename,'/')) && strchr(ptr+1,'/')) {
 		if (!(short_devicename=(char *)malloc(MAX_LINE_BUFFER)))
 			return 0;
 		strncpy(short_devicename,devicename,(int)(ptr-devicename));

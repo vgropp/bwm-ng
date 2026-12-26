@@ -86,6 +86,11 @@ if "$BWM" -h | grep -q 'one of:.* disk' && "$BWM" --version > /dev/null; then
 	disk=1
 	"$BWM" -i disk -o csv -c 1 -t 10 "$TMP/empty" --diskstatsfile "$TMP/none" --partitionsfile "$TMP/none" > /dev/null
 	check "missing diskstats" 1 $?
+	for name in cciss/c0d0 cciss/c0d1 cciss/c0d1p1 etherd/e0.1; do
+		echo "8 0 $name 100 100 800 0 100 0 800 0 0 0 0"
+	done > "$TMP/disk"
+	check "disk names with slash" "cciss/c0d0 cciss/c0d1 cciss/c0d1p1 etherd/e0.1 total " \
+		"$("$BWM" -i disk -o csv -c 1 -t 10 -a 2 "$TMP/empty" --diskstatsfile "$TMP/disk" | names)"
 	echo "8 0 sda 100 100 800 0 100 0 800 0 0 0 0" > "$TMP/disk"
 	"$BWM" -i disk -o csv -c 2 -t 2000 "$TMP/empty" --diskstatsfile "$TMP/disk" > "$TMP/disk.out" &
 	(

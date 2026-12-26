@@ -41,6 +41,7 @@
 #endif
 
 /* handle key input by user in gui (curses) mode */
+int get_key(int msec);
 void handle_gui_input(char c);
 int init_curses(void);
 void sigwinch(int sig);

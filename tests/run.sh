@@ -173,6 +173,11 @@ END
 		done
 	) &
 fi
+# there should be only one screen, not an endless loop without delay
+if "$BWM" -h | grep -q ', curses'; then
+	( TERM=vt100 "$BWM" -f "$TMP/total" -o curses -t 20000 "$TMP/empty" < /dev/null > "$TMP/curses.out" 2>&1 & pid=$!; sleep 2; kill $pid; wait $pid )
+	check "curses without stdin" ok "$(size=$(wc -c < "$TMP/curses.out"); [ $size -lt 50000 ] && echo ok || echo $size)"
+fi
 wait
 
 [ ! -f "$TMP/rtacct" ] || check "rtacct" "realm200 total 16843009" "$(tail -n 2 "$TMP/rtacct.out" | names)$(delta rtacct total)"

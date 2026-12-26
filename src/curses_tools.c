@@ -23,6 +23,32 @@
 #include "curses_tools.h"
 
 #ifdef HAVE_CURSES
+#ifndef WIN32
+#include <sys/select.h>
+#endif
+
+/* wait up to msec for a key, returns ERR if there was none */
+int get_key(int msec) {
+    int key;
+    timeout(msec);
+    key=getch();
+#ifndef WIN32
+    if (key==ERR && !quit_pending && !resize_pending) {
+        fd_set fds;
+        struct timeval tv={0,0};
+        FD_ZERO(&fds);
+        FD_SET(STDIN_FILENO,&fds);
+        /* readable without a key is the end of stdin and an error is a closed one, getch
+         * doesnt wait anymore then */
+        if (select(STDIN_FILENO+1,&fds,NULL,NULL,&tv)!=0) {
+            tv.tv_sec=msec/1000;
+            tv.tv_usec=(msec%1000)*1000;
+            select(0,NULL,NULL,NULL,&tv);
+        }
+    }
+#endif
+    return key;
+}
 
 /* handle key input by user in gui (curses) mode */
 void handle_gui_input(char c) {
@@ -30,13 +56,9 @@ void handle_gui_input(char c) {
         /* lets check for known keys */
         case '+': /* increase delay */
             delay+=100;
-            timeout(delay);
             break;
         case '-': /* decrease delay */
-            if (delay>100) {
-                delay+=-100;
-                timeout(delay);
-            }
+            if (delay>100) delay+=-100;
             break;
         case 'a':
         case 'A':
@@ -128,7 +150,6 @@ int init_curses(void) {
 #if HAVE_CURS_SET        
         curs_set(0);
 #endif        
-        timeout(delay); /* set the timeout of getch to delay in ms) */
 		if (output_method==CURSES2_OUT) {
 			start_color();
 			pair_content(0,&fg,&bg);

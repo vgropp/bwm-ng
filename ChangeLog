@@ -6,6 +6,8 @@ unreleased Volker Gropp <bwmng(at)gropp.org>
 	* fix detection of netstat on newer FreeBSD, NetBSD and OpenBSD and with a
 	  translated netstat
 	* fix missing newline in csv output of type rate with netstat input
+	* fix options without their optional value after the config file, like
+	  bwm-ng my.conf -a. the config file was used as value
 	* more tests for make check
 
 2026-12-20 (0.7) Volker Gropp <bwmng(at)gropp.org>

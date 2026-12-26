@@ -86,7 +86,7 @@
 #endif
 
 #ifdef NETSTAT
-#if HAVE_NETSTAT_PATH
+#ifdef HAVE_NETSTAT_PATH
 #define NETSTAT_PATH HAVE_NETSTAT_PATH
 #else
 #define NETSTAT_PATH "netstat"
@@ -287,7 +287,7 @@
 #define HTML_SHORT_OPT
 #endif
 
-#if NETSTAT && NETSTAT_OPTION
+#if NETSTAT && ALLOW_NETSTATPATH
 #define NETSTAT_SHORT_OPT "n:"
 #else 
 #define NETSTAT_SHORT_OPT

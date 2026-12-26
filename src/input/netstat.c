@@ -23,9 +23,6 @@
 
 #ifdef NETSTAT
 
-/* the header would be translated on some systems */
-#define NETSTAT_CMD "LC_ALL=C " NETSTAT_PATH
-
 /* position of the values in a line. there are many versions of netstat, so look at the header */
 struct netstat_columns {
     int count; /* columns of the header */
@@ -83,11 +80,35 @@ struct netstat {
     char last_name[MAX_LINE_BUFFER];
 };
 
+/* run netstat with a shell. the path is quoted, it could have spaces */
+static FILE *run_netstat(const char *args) {
+    const char *path=NETSTAT_FILE;
+    /* the header would be translated on some systems */
+    static const char env[]="LC_ALL=C '";
+    FILE *f;
+    char *cmd,*ptr;
+    /* a quote needs 4 chars */
+    if (!(cmd=(char *)malloc(sizeof(env)+strlen(path)*4+2+strlen(args)))) deinit(1,"mem alloc failed: %s\n",strerror(errno));
+    strcpy(cmd,env);
+    ptr=cmd+strlen(cmd);
+    for (;*path!='\0';path++) {
+        if (*path=='\'') {
+            strcpy(ptr,"'\\''");
+            ptr+=4;
+        } else *ptr++=*path;
+    }
+    strcpy(ptr,"' ");
+    strcat(ptr,args);
+    f=popen(cmd,"r");
+    free(cmd);
+    return f;
+}
+
 /* start netstat and search the header, there might be a title before */
-static void open_netstat(struct netstat *netstat,const char *cmd,char need_bytes) {
+static void open_netstat(struct netstat *netstat,const char *args,char need_bytes) {
     const struct netstat_columns *columns=&netstat->columns;
     netstat->last_name[0]='\0';
-    if (!(netstat->f=popen(cmd,"r"))) deinit(1, "no input stream found: %s\n",strerror(errno));
+    if (!(netstat->f=run_netstat(args))) deinit(1, "no input stream found: %s\n",strerror(errno));
     do {
         if (fgets(netstat->buffer,MAX_LINE_BUFFER,netstat->f)==NULL) deinit(1, "unknown format of netstat\n");
         parse_header(netstat->buffer,&netstat->columns);
@@ -120,7 +141,7 @@ static struct netstat_packets *read_packets(void) {
     struct netstat netstat;
     struct netstat_packets *list=NULL,*item;
     t_iface_speed_stats stats;
-    open_netstat(&netstat,NETSTAT_CMD " -i",0);
+    open_netstat(&netstat,"-i",0);
     while ((name=next_iface(&netstat,&stats))!=NULL) {
         item=(struct netstat_packets *)malloc(sizeof(struct netstat_packets));
         if (!item || !(item->name=strdup(name))) deinit(1,"mem alloc failed: %s\n",strerror(errno));
@@ -168,20 +189,20 @@ void get_iface_stats_netstat (char verbose) {
     open_netstat(&netstat,
 #if NETSTAT_BSD || NETSTAT_BSD_BYTES
 #if NETSTAT_BSD_LINK
-            NETSTAT_CMD " -iW -f link"
+            "-iW -f link"
 #else
-            NETSTAT_CMD " -iW"
+            "-iW"
 #endif
 #if NETSTAT_BSD_BYTES
             " -b"
 #endif
             ,0);
 #elif NETSTAT_LINUX
-            show_all_if ? NETSTAT_CMD " -ia" : NETSTAT_CMD " -i",0);
+            show_all_if ? "-ia" : "-i",0);
 #elif NETSTAT_SOLARIS
-            NETSTAT_CMD " -i -f inet -f inet6",0);
+            "-i -f inet -f inet6",0);
 #else
-            NETSTAT_CMD " -ib",1);
+            "-ib",1);
 #endif
     /* loop and read each iface */
     while ((name=next_iface(&netstat,&tmp_if_stats))!=NULL) {

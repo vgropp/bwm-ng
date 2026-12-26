@@ -61,6 +61,29 @@ check() {
 	rm -f "$TMP"/i*.[0-9] "$TMP"/count.*
 }
 
+# the path of netstat as option
+if "$BWM" -h | grep -q 'as netstat binary'; then
+	other="$TMP/it's here/netstat"
+	mkdir "${other%/*}"
+	printf '#!/bin/sh\ntouch "${0%%/*}/called"\n' > "$other"
+	chmod +x "$other"
+	echo "NETSTAT=$other" > "$TMP/conf"
+	# usage: path <name> <options>
+	path() {
+		name=$1; shift
+		"$BWM" -i netstat -o csv -c 1 -t 10 "$@" > /dev/null 2>&1
+		if [ -f "${other%/*}/called" ]; then
+			echo "ok: $name"
+		else
+			echo "FAILED: $name: $other was not called"
+			failed=1
+		fi
+		rm -f "${other%/*}/called"
+	}
+	path "path as option" -n "$other" "$TMP/empty"
+	path "path in config" "$TMP/conf"
+fi
+
 # look which netstat is used, this output is good enough for linux and netbsd
 put i <<'END'
 Name Mtu Network Address Ipkts Ierrs Opkts Oerrs Colls
@@ -68,7 +91,10 @@ Iface MTU RX-OK RX-ERR TX-OK TX-ERR
 END
 "$BWM" -i netstat -o csv -c 1 -t 10 "$TMP/empty" > /dev/null 2>&1
 rm -f "$TMP"/i.1 "$TMP"/count.*
-[ -f "$TMP/calls" ] || skip "built with a fixed path of netstat"
+if [ ! -f "$TMP/calls" ]; then
+	[ $failed = 0 ] || exit 1
+	skip "built with a fixed path of netstat"
+fi
 calls=$(cat "$TMP/calls")
 case $calls in
 	*"-i -f inet"*) format=solaris ;;

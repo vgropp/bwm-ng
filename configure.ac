@@ -647,7 +647,7 @@ AC_ARG_WITH([netstatbsd],AS_HELP_STRING([--with-netstatbsd],[enable bsd like net
 if [ test $withval != "no" ]; then
     if [ test $withval != "yes" ]; then
         echo "bsd like version with byte info forced: $withval"
-        AC_DEFINE_UNQUOTED([HAVE_NETSTAT_PATH],[$withval],[set path to netstat])
+        AC_DEFINE_UNQUOTED([HAVE_NETSTAT_PATH],["$withval"],[set path to netstat])
     else
         echo "bsd like version with byte info forced"
     fi
@@ -675,7 +675,7 @@ AC_ARG_WITH([netstatlinux],AS_HELP_STRING([--with-netstatlinux],[enable linux li
 if [ test $withval != "no" ]; then
     if [ test $withval != "yes" ]; then
         echo "GNU net-tools like version forced: $withval"
-        AC_DEFINE_UNQUOTED([HAVE_NETSTAT_PATH],[$withval],[set path to netstat])
+        AC_DEFINE_UNQUOTED([HAVE_NETSTAT_PATH],["$withval"],[set path to netstat])
     else
         echo "GNU net-tools like version forced"
     fi
@@ -692,7 +692,7 @@ AC_ARG_WITH([netstatlinuxnew],AS_HELP_STRING([--with-netstatlinuxnew],[same as -
 if [ test $withval != "no" ]; then
     if [ test $withval != "yes" ]; then
         echo "GNU net-tools like version forced: $withval"
-        AC_DEFINE_UNQUOTED([HAVE_NETSTAT_PATH],[$withval],[set path to netstat])
+        AC_DEFINE_UNQUOTED([HAVE_NETSTAT_PATH],["$withval"],[set path to netstat])
     else
         echo "GNU net-tools like version forced"
     fi
@@ -710,7 +710,7 @@ AC_ARG_WITH([netstatsolaris],AS_HELP_STRING([--with-netstatsolaris],[enable sola
 if [ test $withval != "no" ]; then
     if [ test $withval != "yes" ]; then
         echo "solaris like version forced: $withval"
-        AC_DEFINE_UNQUOTED([HAVE_NETSTAT_PATH],[$withval],[set oath to netstat])
+        AC_DEFINE_UNQUOTED([HAVE_NETSTAT_PATH],["$withval"],[set oath to netstat])
     else
         echo "solaris like version forced"
     fi
@@ -728,7 +728,7 @@ AC_ARG_WITH([netstatnetbsd],AS_HELP_STRING([--with-netstatnetbsd],[enable NetBSD
 if [ test $withval != "no" ]; then
     if [ test $withval != "yes" ]; then
         echo "NetBSD/OpenBSD like version forced: $withval"
-        AC_DEFINE_UNQUOTED([HAVE_NETSTAT_PATH],[$withval],[set path to netstat])
+        AC_DEFINE_UNQUOTED([HAVE_NETSTAT_PATH],["$withval"],[set path to netstat])
     else
         echo "NetBSD/OpenBSD like version forced"
     fi

@@ -165,6 +165,9 @@ static inline void init(void) {
 #ifdef RTACCT
    strcpy(RTACCT_FILE,RTACCT);
 #endif
+#ifdef NETSTAT
+   strcpy(NETSTAT_FILE,NETSTAT_PATH);
+#endif
 #ifdef PROC_PARTITIONS
    strncpy(PROC_PARTITIONS_FILE,PROC_PARTITIONS,PATH_MAX);
 #endif

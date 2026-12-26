@@ -700,7 +700,7 @@ else
 fi
 ])
 
-AC_ARG_WITH([netstatlinuxnew],AS_HELP_STRING([--with-netstatlinuxnew],[enable linux newer versions ie 2016+ like netstat -i (ARG=PATH)]),[
+AC_ARG_WITH([netstatlinuxnew],AS_HELP_STRING([--with-netstatlinuxnew],[same as --with-netstatlinux]),[
 if [ test $withval != "no" ]; then
     if [ test $withval != "yes" ]; then
         echo "GNU net-tools like version forced: $withval"
@@ -708,7 +708,7 @@ if [ test $withval != "no" ]; then
     else
         echo "GNU net-tools like version forced"
     fi
-    AC_DEFINE_UNQUOTED([NETSTAT_LINUX_NEW],[1],[use GNU net-tools netstat new versions])
+    AC_DEFINE_UNQUOTED([NETSTAT_LINUX],[1],[use GNU net-tools netstat])
     if [ test $NETSTAT_ADDED -eq 0 ]; then
        INPUT_SYSTEM="$INPUT_SYSTEM netstat.$OBJEXT"
        NETSTAT_ADDED=1
@@ -774,7 +774,7 @@ if [ test "${EGREP}" ]; then
         net_test=`${NETSTAT_CMD} -ia 2>/dev/null | ${EGREP} "Iface +MTU +RX-OK +RX-ERR +RX-DRP +RX-OVR +TX-OK +TX-ERR +TX-DRP +TX-OVR +Flg"`
         if [ test "${net_test}" ]; then
         		AC_MSG_RESULT([GNU net-tools like newer version found])
-				AC_DEFINE_UNQUOTED([NETSTAT_LINUX_NEW],[1],[use GNU net-tools netstat newer versions])
+				AC_DEFINE_UNQUOTED([NETSTAT_LINUX],[1],[use GNU net-tools netstat])
 			 	if [ test $NETSTAT_ADDED -eq 0 ]; then
 					 INPUT_SYSTEM="$INPUT_SYSTEM netstat.$OBJEXT"
 					 NETSTAT_ADDED=1
